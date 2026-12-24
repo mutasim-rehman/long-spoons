@@ -56,9 +56,9 @@ export class Glazier {
   }
 
   /** One piece of glass. Each piece comes out a slightly different shade, as hand-made glass does. */
-  glass(p: Path2D, colour: string, o: { vary?: number; self?: number; box?: [number, number, number, number] } = {}) {
+  glass(p: Path2D, colour: string, o: { vary?: number; self?: number; box?: [number, number, number, number]; /** Place in the queue when a window is built, 0 to 1. */ order?: number } = {}) {
     const vary = o.vary ?? 1;
-    const r = this.rand();
+    const chance = this.rand(), r = o.order ?? chance;
     const base = parse(colour);
     const tone = 1 + (this.rand() - 0.5) * 0.26 * vary;
     const warm = (this.rand() - 0.5) * 0.09 * vary;

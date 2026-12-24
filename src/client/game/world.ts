@@ -102,6 +102,7 @@ export class World {
       case "sated": this.sated = true; break;
       case "fed": this.mouthfuls = m.count; break;
       case "spill": this.spilled = m.count; break;
+      case "ready": this.until = m.until; break;
       case "window":
         this.phase = "window";
         this.record = m.record;

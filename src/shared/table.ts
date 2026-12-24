@@ -19,7 +19,8 @@ const GOOD = 0.34;
 const PLAIN = 0.13;
 /** Two spoons count as together if they land this close, in seconds. */
 export const TOGETHER = 1.7;
-const WINDOW_TIME = 30;
+/** Long enough to read the story twice. Skipped once everybody is ready. */
+const WINDOW_TIME = 40;
 
 export const seatAngle = (seat: number) => (seat / SEATS) * TAU;
 export const mouthOf = (seat: number) => ({ x: Math.sin(seatAngle(seat)) * MOUTH_R, y: Math.cos(seatAngle(seat)) * MOUTH_R });
@@ -43,7 +44,7 @@ interface Brain {
 export interface Seat {
   who: Who; id: string; name: string; epithet: string; guest: string;
   full: number; want: number; x: number; y: number; food: number;
-  idle: number; fresh: boolean; sat: number; beg: number; last: number;
+  idle: number; fresh: boolean; ready: boolean; sat: number; beg: number; last: number;
   gave: number[]; got: number[]; wrong: number; spilled: number; thanked: number; starved: number;
   brain: Brain | null;
 }
@@ -95,7 +96,7 @@ export class Table {
     const m = mouthOf(i);
     return {
       who: Who.EMPTY, id: "", name: "", epithet: "", guest: "cat", full: 0.6, want: NONE, x: m.x * 0.45, y: m.y * 0.45, food: NONE,
-      idle: 0, fresh: false, sat: 0, beg: 0, last: -9, gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0),
+      idle: 0, fresh: false, ready: false, sat: 0, beg: 0, last: -9, gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0),
       wrong: 0, spilled: 0, thanked: 0, starved: 0, brain: null,
     };
   }
@@ -194,6 +195,16 @@ export class Table {
     this.out.push({ t: "spill", from: i, food, x: clamp(x, -2, 2), y: clamp(y, -2, 2), count: this.spilled });
   }
 
+  /** Seen enough of the window. Once every person has, the next night begins. */
+  ready(i: number) {
+    const s = this.seats[i];
+    if (this.phase !== "window" || s?.who !== Who.PERSON || s.ready) return;
+    s.ready = true;
+    s.idle = 0;
+    if (this.seats.every((o) => o.who !== Who.PERSON || o.ready)) this.until = Math.min(this.until, this.clock + 0.6);
+    this.out.push({ t: "ready", from: i, until: this.until });
+  }
+
   /* ---------------------------------------------------------------- the night */
 
   begin() {
@@ -210,7 +221,7 @@ export class Table {
     this.appetite = 1;
     this.record = null;
     this.seats.forEach((s, i) => {
-      Object.assign(s, { gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0), wrong: 0, spilled: 0, thanked: 0, starved: 0, food: NONE, idle: 0 });
+      Object.assign(s, { gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0), wrong: 0, spilled: 0, thanked: 0, starved: 0, food: NONE, idle: 0, ready: false });
       s.full = s.fresh ? 0.34 : range(this.r, 0.5, 0.72);
       if (s.brain) Object.assign(s.brain, { state: "rest", wait: range(this.r, 1.4, 3.4), thanks: Array(SEATS).fill(0) });
       if (i === STRANGER) this.seats[i] = this.blank(i);
@@ -250,7 +261,7 @@ export class Table {
       id: Math.floor(this.r() * 2 ** 40).toString(36).padStart(8, "0"),
       at: this.now(),
       seed: Math.floor(this.r() * 2 ** 31),
-      seats: this.seats.slice(0, STRANGER).map((s) => ({ name: s.name, epithet: s.epithet, guest: s.guest, person: s.who === Who.PERSON })),
+      seats: this.seats.slice(0, STRANGER).map((s) => ({ name: s.name, epithet: s.epithet, guest: s.guest, person: s.who === Who.PERSON, dropped: s.spilled })),
       gave: this.seats.slice(0, STRANGER).map((s) => s.gave.slice()),
       strangers: this.fedStrangers.slice(),
       mouthfuls: this.mouthfuls,

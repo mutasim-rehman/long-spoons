@@ -2,10 +2,10 @@ import { FOODS, NONE } from "../../shared/foods.ts";
 import { clamp, ease, hash, lerp, smooth } from "../../shared/math.ts";
 import { Who } from "../../shared/protocol.ts";
 import { dishAt, mouthOf, SEATS, STRANGER, STUFFED } from "../../shared/table.ts";
+import { CLOTH, type Costume, costume, linear, type RGB } from "../glass/costume.ts";
 import { FOOD_ART, drawBowl, drawFist, drawGlow, drawShade, drawShaft, drawSleeve, drawSpark } from "../glass/foods.ts";
-import { rgb } from "../glass/glazier.ts";
 import { paintGround, PANE } from "../glass/ground.ts";
-import { artOf, drawJaw, drawLid, drawLips, drawPupil, type GuestArt, type Pupil } from "../glass/guests.ts";
+import { artOf, drawLid, drawLips, drawPupil, type Pupil } from "../glass/guests.ts";
 import { CHAIRS } from "../glass/palette.ts";
 import { drawTitle, TITLE } from "../glass/title.ts";
 import { drawChair, drawClock, drawFinial, drawHeart, drawMedal, drawMouse, drawPlate, drawRing, drawRodShade, drawScroll, drawStreak, drawWords, TEXT } from "../glass/props.ts";
@@ -13,10 +13,7 @@ import type { Fx, Renderer, Sky, Sprite } from "../gl/renderer.ts";
 import { Layout, type XY } from "./layout.ts";
 import { Turn, Wiggle, type World } from "./world.ts";
 
-type RGB = readonly [number, number, number];
-const linear = (hex: string): RGB => rgb(hex).map((v) => v ** 2.2) as [number, number, number];
 const SPOONS = CHAIRS.map((c) => linear(c.spoon));
-const CLOTH = CHAIRS.map((_, i) => CHAIRS[(i + 3) % SEATS]);
 const SLEEVES = CLOTH.map((c) => linear(c.pane));
 
 /** Your own spoon. In pixels, because your hand is. */
@@ -36,7 +33,6 @@ export class Actor {
   wander: XY = { x: 0, y: 0 }; nextWander = 0;
   readonly wiggle = new Wiggle();
 }
-interface Costume { art: GuestArt; body: Sprite; head: Sprite; ear?: Sprite; jaw: Sprite; tint: RGB }
 interface Kit {
   foods: Sprite[]; bowl: Sprite; shaft: Sprite; finial: Sprite; rodShade: Sprite; plate: Sprite; medal: Sprite; glow: Sprite; shade: Sprite;
   spark: Sprite; heart: Sprite; streak: Sprite; clock: Sprite; mouse: Sprite; chair: Sprite; ring: Sprite; lid: Sprite; fist: Sprite; sleeve: Sprite;
@@ -55,6 +51,8 @@ export class View {
   /** 1 while the front door is open: only your own chair stays lit. */
   veil = 0;
   titled = 0;
+  /** 0 at the table. Goes to 1 as the lights go down and everyone leaves for the window. */
+  away = 0;
   dawn = 0; gloom = 0; dim = 1; shake = 0; storm = 0; hush = 0;
   kit!: Kit;
   /** Drawn between the food and the spoons, then over everything. */
@@ -129,14 +127,7 @@ export class View {
     const key = `${guest}/${seat}`;
     let c = this.costumes.get(key);
     if (!c) {
-      const art = artOf(guest), px = Math.min(this.s * this.R.dpr, 2.4), b = art.box ?? [-75, -72, 150, 130], cloth = CLOTH[seat].pane, trim = CHAIRS[seat].spoon, seed = hash(key);
-      c = {
-        art, tint: linear(art.skin),
-        body: this.bake(192, 74, 96, -20, px, seed, (g) => g.inside(new Path2D("M-94 0A94 94 0 1 0 94 0A94 94 0 1 0 -94 0"), () => art.body(g, cloth, trim))),
-        head: this.bake(b[2], b[3], -b[0], -b[1], px, seed + 1, (g) => art.head(g, cloth, trim)),
-        ear: art.ear && this.bake(art.ear.box[2], art.ear.box[3], -art.ear.box[0], -art.ear.box[1], px, 5, (g) => art.ear!.draw(g)),
-        jaw: this.bake(108, 84, 54, 14, px, 5, (g) => (art.jaw ? art.jaw(g) : drawJaw(g, art.mouth.w, art.skin))),
-      };
+      c = costume((...a) => this.bake(...a), guest, seat, Math.min(this.s * this.R.dpr, 2.4));
       this.costumes.set(key, c);
     }
     return c;
@@ -329,7 +320,7 @@ export class View {
     this.light(w, t);
 
     const c = this.kit.clock, night = w.night;
-    R.sprite(c, L.centre.x + jig.x, L.centre.y + jig.y, (Math.min(L.table.x, L.table.y) * 0.21 * 1.12) / 56, { turn: Math.PI * smooth(0.02, 1, night), light: 0.35 + this.dawn * 0.4, warm: 0.4 });
+    R.sprite(c, L.centre.x + jig.x, L.centre.y + jig.y, (Math.min(L.table.x, L.table.y) * 0.21 * 1.12) / 56, { turn: Math.PI * smooth(0.02, 1, night), light: (0.35 + this.dawn * 0.4) * (1 - this.away), warm: 0.4 * (1 - this.away) });
     this.dishes(w, jig);
     this.under(this);
     for (let i = 0; i < SEATS; i++) if (this.holds(w, i)) this.rod(i, "back", hand);
@@ -361,7 +352,12 @@ export class View {
     this.hush = ease(this.hush, w.kingWaits ? 1 : 0, 5, dt);
   }
 
-  private get shown() { return 1 - this.veil * 0.6; }
+  private get shown() { return (1 - this.veil * 0.6) * (1 - this.away); }
+  /** Where a guest's portrait is, for the walk over to the window. */
+  portrait(seat: number) {
+    const slot = this.turn.slot(seat), p = this.L.seats[slot];
+    return { x: p.x, y: p.y, s: this.s * (slot ? 1 : 1.06) };
+  }
   /** The two guests behind the title are dimmed most of all. */
   private veiled(slot: number) { return slot === 0 ? 1 : 1 - this.veil * (slot === 3 || slot === 4 ? 0.8 : 0.6); }
   private cold(f: number) { return lerp(0.3, 0.46, f) + this.dawn * 0.45; }
@@ -385,6 +381,10 @@ export class View {
     R.panes[PANE.BORDER] = 0.6;
     R.warmth[PANE.BORDER] = w.light * 0.2;
     R.panes[PANE.CLOCK] = 0.5;
+    if (this.away > 0) for (let i = 0; i < 32; i++) {
+      R.panes[i] *= 1 - this.away;
+      R.warmth[i] *= 1 - this.away;
+    }
   }
 
   private dishes(w: World, jig: XY) {
@@ -408,7 +408,7 @@ export class View {
     const knock = this.actors[i].glare > 0 && !f.who ? Math.sin(t * 70) * 3 * a.glare : 0;
     const x = base.x + jig.x + knock, y = base.y + jig.y;
     if (!f.who) {
-      R.sprite(kit.chair, x, y + 8 * s, s * 0.78, { light: 0.42 + this.dawn * 0.4 + a.glare * 0.5, warm: 0.05 + a.glare * 0.5 });
+      R.sprite(kit.chair, x, y + 8 * s, s * 0.78, { light: (0.42 + this.dawn * 0.4 + a.glare * 0.5) * (1 - this.away), warm: 0.05 + a.glare * 0.5 });
       return;
     }
     const c = this.costume(i, f.guest), { art } = c;
@@ -454,7 +454,7 @@ export class View {
     }
     const person = f.who === Who.PERSON, name = this.scroll(f.epithet ? `${f.name} ${f.epithet}` : f.name, person);
     const ns = Math.max(this.s, 0.6), fit = Math.min(1, (L.pane * 2.35) / (name.w * ns));
-    R.sprite(name, x, y + L.pane * big * 0.88, ns * fit * pop, { light: (person ? 0.5 : 0.36) * (slot ? this.shown : 1), warm: (person ? 0.46 : 0.12) * (slot ? this.shown : 1) });
+    R.sprite(name, x, y + L.pane * big * 0.88, ns * fit * pop, { light: (person ? 0.5 : 0.36) * (slot ? this.shown : 1 - this.away), warm: (person ? 0.46 : 0.12) * (slot ? this.shown : 1 - this.away) });
   }
 
   private rod(i: number, part: "back" | "front", hand: Hand | null) {

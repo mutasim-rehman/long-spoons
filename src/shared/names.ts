@@ -12,10 +12,12 @@ const LOOKS: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", 
 export function rude(name: string): boolean {
   const plain = name.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/[0-9@$!|+]/g, (c) => LOOKS[c] ?? c);
   const words = plain.split(/[^a-z]+/);
-  const run = plain.replace(/[^a-z]/g, "").replace(/(.)\1{2,}/g, "$1$1").replace(FALSE_ALARM, "");
+  const letters = plain.replace(/[^a-z]/g, ""), run = letters.replace(/(.)\1{2,}/g, "$1$1").replace(FALSE_ALARM, "");
+  // Stretching a word out does not hide it.
+  const short = letters.replace(/(.)\1{2,}/g, "$1");
   // "bullshit" is rude and "Harshit" is a name. What comes before it tells them apart.
   if (/(^|[^kriaou])shit/.test(run)) return true;
-  return ANYWHERE.some((w) => run.includes(w)) || ALONE.has(run) || words.some((w) => ALONE.has(w));
+  return ANYWHERE.some((w) => run.includes(w) || (short !== run && short.replace(FALSE_ALARM, "").includes(w))) || ALONE.has(run) || words.some((w) => ALONE.has(w));
 }
 
 /** Tidy a name someone typed: printable, short, and fit for a dinner table. */

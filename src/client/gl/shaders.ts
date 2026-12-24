@@ -81,19 +81,23 @@ export const GROUND_VS = /* glsl */ `#version 300 es
 in vec2 aPos; out vec2 vUv;
 void main() { vUv = aPos; gl_Position = vec4(aPos.x * 2.0 - 1.0, 1.0 - aPos.y * 2.0, 0.0, 1.0); }`;
 
-/** The still parts of the window. Green in the material map says which seat a pane belongs to. */
+/**
+ * The still parts of the window. Green in the material map says which group a pane belongs to.
+ * Blue is its place in the queue: while a window is being built, pieces light up in that order.
+ */
 export const GROUND_FS = /* glsl */ `#version 300 es
 precision highp float;
 #define GROUND
 in vec2 vUv; out vec4 o;
-uniform float uPane[16], uGlow[16];
+uniform float uPane[32], uGlow[32], uBuild[32];
 ${LIGHT}
 void main() {
   vec4 c = texture(uColour, vUv);
-  float id = texture(uMaterial, vUv).g;
-  int pane = int(clamp(floor(id * 255.0 / 16.0 + 0.5), 0.0, 15.0));
+  vec4 m = texture(uMaterial, vUv);
+  int pane = int(clamp(floor(m.g * 255.0 / 8.0), 0.0, 31.0));
+  float since = uBuild[pane] - m.b, on = smoothstep(0.0, 0.025, since), spark = on * exp(-max(since, 0.0) * 14.0);
   vec2 texel = 1.0 / vec2(textureSize(uColour, 0));
-  o = vec4(shade(vUv, texel, c, vec3(1.0), vUv * uRes, uPane[pane], uGlow[pane]), 1.0);
+  o = vec4(shade(vUv, texel, c, vec3(1.0), vUv * uRes, uPane[pane] * on, uGlow[pane] * on + spark * 1.1), 1.0);
 }`;
 
 export const SPRITE_VS = /* glsl */ `#version 300 es

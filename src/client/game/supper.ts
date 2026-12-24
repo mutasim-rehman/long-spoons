@@ -19,6 +19,9 @@ export interface Events {
   seated(w: World): void;
   window(r: NightRecord, w: World): void;
   begin(w: World): void;
+  ready(seat: number, until: number): void;
+  /** Somebody sent a heart while the window was up. */
+  thanks(from: number, to: number): void;
   bye(why: "asleep" | "old" | "full"): void;
 }
 
@@ -81,7 +84,8 @@ export class Supper {
 
   /* ------------------------------------------------------------------ frame */
 
-  frame(now: number, dt: number) {
+  /** `show` is false while something else, such as the finished window, has the screen. */
+  frame(now: number, dt: number, show = true) {
     this.now = now;
     this.link?.step(dt);
     const w = this.world;
@@ -106,7 +110,7 @@ export class Supper {
       });
     }
     this.sound.mood(w, this.view.dawn, active);
-    this.view.draw(w, active ? this.hand : null, dt, now);
+    if (show) this.view.draw(w, active ? this.hand : null, dt, now);
   }
 
   private later(seconds: number, fn: () => void) {
@@ -340,6 +344,10 @@ export class Supper {
     if (code === "Space") this.beg();
     if (code === "KeyT" && this.lastFeeder >= 0) this.thank(this.lastFeeder);
   }
+  /** Seen enough of the window. */
+  ready() {
+    if (this.playing) this.link?.send({ t: "ready" });
+  }
   beg() {
     if (this.playing) this.link?.send({ t: "beg" });
   }
@@ -417,7 +425,12 @@ export class Supper {
       case "spill":
         if (m.from !== me) soon(() => { this.fx.drop(m.food, m.x, m.y); this.sound.spill(0.4); });
         break;
+      case "ready": this.on.ready(m.from, m.until); break;
       case "thank": {
+        if (w.phase === "window") {
+          this.on.thanks(m.from, m.to);
+          break;
+        }
         const a = mouth(m.from), b = mouth(m.to);
         this.fx.heart(a.x, a.y, b.x, b.y);
         this.later(0.85, () => { v.actors[m.to].joy = 1.4; v.actors[m.to].hop = 1; this.sound.heart(m.to === me); });

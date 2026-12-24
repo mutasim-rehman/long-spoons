@@ -3,6 +3,15 @@ import type { World } from "../game/world.ts";
 
 /** Everything you hear. Silent for now. */
 export class Sound {
+  quiet = false;
+  /** Browsers keep pages silent until somebody touches them. */
+  wake() {}
+  hush(_quiet: boolean) { this.quiet = _quiet; }
+  /** The lights go down at the end of the night. */
+  curtain() {}
+  /** Another few panes go into the window. */
+  pane(_guest: number, _along: number) {}
+  sunrise(_fed: boolean) {}
   mood(_w: World, _dawn: number, _playing: boolean) {}
   begin() {}
   nibble() {}

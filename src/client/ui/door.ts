@@ -20,7 +20,7 @@ export class Door {
   private readonly kind = h("b");
   private readonly buttons: HTMLButtonElement[] = [];
 
-  constructor(readonly me: Me, private readonly o: { invited: boolean; change(me: Me): void; sit(friends: boolean): void }) {
+  constructor(readonly me: Me, private readonly o: { invited: boolean; change(me: Me): void; sit(friends: boolean): void; hall(): void }) {
     const field = h("input", {
       value: me.name, maxLength: NAME, "aria-label": "Your name", autocomplete: "off", spellcheck: false, enterKeyHint: "go",
       oninput: () => { me.name = field.value.trim() || "Nobody"; o.change(me); },
@@ -58,8 +58,10 @@ export class Door {
   open(parent: HTMLElement) {
     parent.append(this.el);
   }
-  tell(line: string) {
-    this.crowd.textContent = line;
+  /** How many people are eating now, and how many nights have ended. */
+  tell(eating: number, windows: number) {
+    const link = h("a", { href: "/hall", onclick: (e: Event) => { e.preventDefault(); this.o.hall(); } }, windows > 1 ? `the hall of ${windows.toLocaleString()} windows` : "the hall of windows");
+    this.crowd.replaceChildren(eating > 1 ? `${eating} people are at supper. ` : eating ? "Somebody is at supper. " : "", "See ", link, ".");
   }
   close() {
     this.el.remove();

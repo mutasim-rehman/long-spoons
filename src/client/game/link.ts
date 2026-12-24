@@ -40,9 +40,25 @@ export class SoloLink implements Link {
   }
   send(a: Act) {
     this.host.act("me", a);
-    if (a.t === "sit" && this.script) this.host.table.hours = this.script;
+    if (a.t !== "sit" || !this.script) return;
+    this.host.table.hours = this.script;
+    if (this.script.length === 1) this.skip();
   }
-  /** Rehearse a particular night: `?rehearse=wolf,sun` skips the small talk. */
+  /** Play a whole night in a blink, feeding whoever is hungry, to get to the window. */
+  private skip() {
+    const t = this.host.table, me = t.seatOf("me");
+    t.begin();
+    for (let n = 0; t.phase === "supper"; n++) {
+      t.out.length = 0;
+      t.step(1 / RATE);
+      if (n % 34 === 0) {
+        const to = n % 3 ? t.seats.reduce((a, s, i) => (i !== me && s.who && s.full < t.seats[a].full ? i : a), (me + 1) % 6) : 6, food = t.seats[to].want === 255 ? t.dishes[n % 8] : t.seats[to].want;
+        if (n % 510 === 0) t.spill(me, food, 0, 0);
+        else t.feed(me, to, food, true);
+      }
+    }
+  }
+  /** Rehearse a particular night: `?rehearse=wolf,sun` skips the small talk, `?rehearse=window` skips to the end. */
   private script: Hour[] | null = null;
   rehearse(cast: string[]) {
     const known = cast.filter((c): c is StrangerId => c in STRANGERS);

@@ -13,7 +13,7 @@ export interface NightRecord {
   at: number;
   /** Seed for the parts of the window that are pure decoration. */
   seed: number;
-  seats: { name: string; epithet: string; guest: string; person: boolean }[];
+  seats: { name: string; epithet: string; guest: string; person: boolean; /** Spoonfuls they lost to the floor. */ dropped: number }[];
   /** gave[a][b] is how many times a fed b. The last column is the strangers' chair. */
   gave: number[][];
   strangers: { id: StrangerId; fed: number }[];
@@ -58,6 +58,7 @@ export type Msg =
   | { t: "beg"; from: number }
   | { t: "begin"; table: TableState }
   | { t: "window"; record: NightRecord; until: number }
+  | { t: "ready"; from: number; until: number }
   | { t: "pong"; at: number; clock: number }
   | { t: "full" }
   | { t: "bye"; why: "asleep" | "old" };
@@ -70,6 +71,8 @@ export type Act =
   | { t: "spill"; food: number; x: number; y: number }
   | { t: "thank"; to: number }
   | { t: "beg" }
+  /** Had a good look at the window. The next night starts early once everybody has. */
+  | { t: "ready" }
   | { t: "ping"; at: number };
 
 /* The parts that change many times a second travel as bytes, not text. */

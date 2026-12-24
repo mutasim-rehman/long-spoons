@@ -1,16 +1,24 @@
 import { ease } from "../shared/math.ts";
-import { Who } from "../shared/protocol.ts";
+import { type NightRecord, Who } from "../shared/protocol.ts";
+import { chronicle } from "../shared/chronicle.ts";
 import { Sound } from "./audio/sound.ts";
 import { type Link, LiveLink, SoloLink } from "./game/link.ts";
 import { Supper } from "./game/supper.ts";
 import { View } from "./game/view.ts";
+import type { World } from "./game/world.ts";
 import { Renderer } from "./gl/renderer.ts";
+import { picture } from "./rose/picture.ts";
+import { RAISING, Rose } from "./rose/rose.ts";
+import { planRose, Story } from "./rose/story.ts";
 import { Door, recall } from "./ui/door.ts";
 import { h, keep, note, svg } from "./ui/dom.ts";
+import { Hall } from "./ui/hall.ts";
+import { shareLink, sharePicture } from "./ui/share.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#glass")!;
 const ui = document.querySelector<HTMLElement>("#ui")!;
 const saying = document.querySelector<HTMLElement>("#say")!;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** News and hints, in words, above the window. */
 const says = {
@@ -30,61 +38,325 @@ const says = {
 
 class App {
   private readonly view: View;
+  private readonly rose: Rose;
   private readonly supper: Supper;
   private readonly sound = new Sound();
   private readonly me = recall();
   private door: Door | null = null;
+  private hall: Hall | null = null;
   private demo: SoloLink | null = null;
+  /** The words beside a finished window. While this is set, the window has the screen. */
+  private story: Story | null = null;
+  /** Counts scene changes, so a slow one can tell that it is no longer wanted. */
+  private scene = 0;
+  private ready = new Set<number>();
+  private live = false;
   private fade = 1;
+  private leaving = 0;
   private last = 0;
   private quality = 1;
   private slow = 0;
   /** The table you are at, for finding your way back. */
   private table = "";
   private readonly key = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  private code = location.pathname.match(/^\/t\/([a-z0-9]{3,12})$/i)?.[1]?.toLowerCase() ?? "";
+  /** A friend's table, if you came by an invitation. */
+  private code = "";
 
   constructor() {
-    this.view = new View(new Renderer(canvas));
+    const R = new Renderer(canvas);
+    this.view = new View(R);
+    this.rose = new Rose(R);
+    this.rose.onPane = (k, along) => this.sound.pane(k, along);
+    this.rose.onSun = () => this.sound.sunrise(this.rose.fedSun);
     this.view.dim = 0;
     this.resize();
     this.supper = new Supper(this.view, this.sound, says, {
       seated: (w) => {
+        this.lower();
         this.fade = 1;
         this.table = w.code;
       },
-      begin: () => {},
-      window: () => {},
+      begin: () => { if (!this.door) void this.back(); },
+      window: (n, w) => {
+        if (this.door || this.hall) this.demo?.host.table.begin();
+        else void this.raise(n, w);
+      },
+      ready: (seat) => {
+        this.ready.add(seat);
+        this.nudge();
+      },
+      thanks: (from, to) => {
+        const a = this.rose.seats.indexOf(from), b = this.rose.seats.indexOf(to);
+        if (this.story && a >= 0 && b >= 0) this.rose.heart(a, b);
+        this.sound.heart(to === this.supper.world.you);
+      },
       bye: (why) => {
         note(why === "asleep" ? "You nodded off, so a villager took your chair." : "That table is full.");
-        this.welcome();
+        this.go("/");
       },
     });
     this.listen();
-    this.welcome();
+    this.route();
     requestAnimationFrame((t) => this.frame(t));
   }
+
+  /* ------------------------------------------------------------------ places */
+
+  /** The address says where you are: the door, a friend's table, the hall, or one window in it. */
+  private route() {
+    const path = location.pathname, one = path.match(/^\/w\/([a-z0-9]{6,12})\/?$/), to = path.match(/^\/t\/([a-z0-9-]{3,16})\/?$/i);
+    this.code = to?.[1].toLowerCase() ?? "";
+    if (one) void this.visit(one[1]);
+    else if (/^\/hall\/?$/.test(path)) this.browse();
+    else this.welcome();
+  }
+  private go(path: string) {
+    if (path !== location.pathname) history.pushState(null, "", path);
+    this.route();
+  }
+  private clear() {
+    this.scene++;
+    this.lower();
+    says.hush();
+    canvas.classList.remove("eating");
+    this.door?.close();
+    this.hall?.close();
+    this.door = this.hall = null;
+    this.leaving = 0;
+    this.fade = 1;
+    document.getElementById("tools")?.remove();
+  }
+
+  /** The front door, with a table of villagers eating behind it. */
+  private welcome() {
+    this.clear();
+    document.title = "Long Spoons";
+    this.demo = new SoloLink(undefined, true);
+    this.supper.connect(this.demo);
+    this.supper.world.load(this.demo.host.table.state());
+    this.view.sitAt(0);
+    const door = (this.door = new Door(this.me, { invited: !!this.code, change: () => this.dress(), sit: (friends) => void this.sit(friends), hall: () => this.go("/hall") }));
+    door.open(ui);
+    this.dress();
+    this.tools(false);
+    void fetch("/api/door").then((r) => r.json()).then((d: { eating: number; windows: number }) => door.tell(d.eating, d.windows)).catch(() => door.tell(0, 0));
+  }
+  /** Your chosen guest sits in the chair at the bottom of the window. */
+  private dress() {
+    const seat = this.demo?.host.table.seats[0];
+    if (seat) Object.assign(seat, { name: this.me.name, guest: this.me.guest });
+    Object.assign(this.supper.world.faces[0], { name: this.me.name, guest: this.me.guest, who: Who.VILLAGER });
+  }
+
+  private browse() {
+    this.clear();
+    document.title = "The hall of windows · Long Spoons";
+    this.supper.disconnect();
+    this.hall = new Hall({ open: (id) => this.go(`/w/${id}`), home: () => this.go("/") });
+    this.hall.open(ui);
+  }
+  /** One finished window, on its own page. */
+  private async visit(id: string) {
+    this.clear();
+    const scene = this.scene;
+    this.fade = 0;
+    this.supper.disconnect();
+    try {
+      const r = await fetch(`/api/window/${id}`);
+      if (!r.ok) throw new Error("gone");
+      const n = (await r.json()) as NightRecord;
+      if (scene !== this.scene) return;
+      document.title = `${chronicle(n).title} · Long Spoons`;
+      this.show(n, 0, false, { text: "Sit down to supper", go: () => this.go("/") });
+      this.tools(false);
+    } catch {
+      if (scene !== this.scene) return;
+      note("That window could not be found.", 4);
+      this.go("/hall");
+    }
+  }
+
+  /* ------------------------------------------------------------------- table */
+
+  private async sit(friends: boolean) {
+    const scene = this.scene, started = performance.now(), ask = new URLSearchParams(location.search), rehearse = ask.get("rehearse");
+    this.sound.wake();
+    this.fade = 0;
+    let link: Link;
+    if (rehearse) (link = new SoloLink(Number(ask.get("seed")) || 5) as Link & SoloLink).rehearse(rehearse.split(","));
+    else try {
+      const code = this.code || (friends ? Math.random().toString(36).slice(2, 7).padEnd(5, "x") : "");
+      link = await LiveLink.open(code ? `/api/table/${code}` : "/api/sit");
+      if (code) history.replaceState(null, "", `/t/${code}`);
+    } catch {
+      link = new SoloLink();
+      note("Nobody else is up. The villagers will eat with you.");
+    }
+    await wait(Math.max(0, 260 - (performance.now() - started)));
+    if (scene !== this.scene) return link.close();
+    this.clear();
+    this.fade = 0;
+    this.view.veil = this.view.titled = 0;
+    this.supper.lesson = keep.get("taught") ? 4 : 0;
+    this.take(link);
+    this.demo = null;
+    canvas.classList.add("eating");
+    this.tools(true);
+    if (friends) note("Your table is ready. Use the top button to invite people.", 6);
+  }
+
+  /** Take a chair at the other end of this line. */
+  private take(link: Link) {
+    this.live = link.live;
+    this.supper.connect(link);
+    link.onLost = () => void this.again();
+    link.send({ t: "sit", name: this.me.name, guest: this.me.guest, epithet: keep.get("epithet") ?? "", fresh: !keep.get("taught"), key: this.key });
+  }
+  /** The line dropped. Phones do this all the time, so quietly try to get the same chair back. */
+  private async again() {
+    const scene = this.scene;
+    note("Finding your chair again…", 9);
+    for (let i = 0; i < 6; i++) {
+      try {
+        const link = await LiveLink.open(`/api/table/${this.table}`, 4000);
+        if (scene !== this.scene) return link.close();
+        this.take(link);
+        return note("There you are.", 1.6);
+      } catch {
+        await wait(600 * (i + 1));
+      }
+      if (scene !== this.scene) return;
+    }
+    note("We lost the table. Here is the door again.");
+    this.go("/");
+  }
+
+  /* ------------------------------------------------------------------ window */
+
+  /** The night is over. The lights go down, and everyone walks over to the window they made. */
+  private async raise(n: NightRecord, w: World) {
+    const scene = this.scene, you = w.you;
+    keep.set("epithet", n.seats[you]?.epithet ?? "");
+    this.ready.clear();
+    says.hush();
+    canvas.classList.remove("eating");
+    this.sound.curtain();
+    this.leaving = 1;
+    await wait(620);
+    if (scene !== this.scene || w.phase !== "window") return void (this.leaving = 0);
+    this.show(n, you, true, { text: "Another night", go: () => { this.supper.ready(); this.ready.add(you); this.nudge(); } });
+  }
+  private show(n: NightRecord, you: number, mine: boolean, main: { text: string; go(): void }) {
+    const { plan, panel, tall } = planRose(innerWidth, innerHeight);
+    this.story?.close();
+    this.story = new Story(n, you, { after: RAISING + 0.3, main, keep: () => void this.keepsake(n, you, mine), look: (k) => this.look(k) }, mine);
+    this.rose.hang(n, plan, you, mine ? { from: (seat) => this.view.portrait(seat) } : {});
+    this.story.open(ui, panel, tall);
+    this.fade = 1;
+    this.leaving = 0;
+    this.view.away = 0;
+  }
+  private look(k: number) {
+    this.rose.focus = k;
+    this.story?.mark(k);
+  }
+  /** Say who we are still waiting for. */
+  private nudge() {
+    const w = this.supper.world;
+    if (!this.story || !this.ready.has(w.you)) return;
+    const late = w.faces.filter((f, i) => f.who === Who.PERSON && !this.ready.has(i)).map((f) => f.name);
+    this.story.waiting(late.length ? `Waiting for ${late.length > 1 ? `${late.slice(0, -1).join(", ")} and ` : ""}${late.at(-1)}.` : "");
+  }
+  /** Put the window away and make the table ready to be drawn again. */
+  private lower() {
+    if (!this.story) return;
+    this.story.close();
+    this.story = null;
+    const { R } = this.view;
+    R.scene = 0;
+    R.build.fill(3);
+    this.view.rebuild();
+    this.view.dawn = this.view.gloom = 0;
+  }
+  /** The next night. */
+  private async back() {
+    const scene = this.scene;
+    if (this.story) {
+      this.fade = 0;
+      await wait(340);
+      if (scene !== this.scene) return;
+      this.lower();
+    }
+    this.leaving = 0;
+    this.fade = 1;
+    canvas.classList.add("eating");
+  }
+  private async keepsake(n: NightRecord, you: number, mine: boolean) {
+    const saved = !mine || this.live;
+    try {
+      const c = chronicle(n);
+      await sharePicture(await picture(n, you), c.title.toLowerCase().replace(/[^a-z]+/g, "-"), saved ? `${location.origin}/w/${n.id}` : null, `${c.title}. ${c.lines[1]}`);
+    } catch (e) {
+      console.error(e);
+      note("The picture did not come out. Please try again.");
+    }
+  }
+
+  /* ----------------------------------------------------------------- buttons */
+
+  private tools(seated: boolean) {
+    document.getElementById("tools")?.remove();
+    const loud = () => svg(this.sound.quiet ? '<path d="M4 9v6h4l5 4V5L8 9H4M17 9l5 6M22 9l-5 6"/>' : '<path d="M4 9v6h4l5 4V5L8 9H4M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>');
+    const sound = h("button", {
+      "aria-label": "Sound", title: "Sound", ariaPressed: String(!this.sound.quiet),
+      onclick: () => {
+        this.sound.hush(!this.sound.quiet);
+        sound.replaceChildren(loud());
+        sound.ariaPressed = String(!this.sound.quiet);
+      },
+    }, loud());
+    ui.append(h("div", { id: "tools" },
+      seated && this.live && h("button", { "aria-label": "Invite somebody", title: "Invite somebody", onclick: () => void this.invite() }, svg('<path d="M10 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8M3 20c.6-4 3.4-6 7-6 1.5 0 2.8.4 4 1M18 13v7M14.5 16.5h7"/>')),
+      sound,
+      seated && h("button", { "aria-label": "Leave the table", title: "Leave the table", onclick: () => { this.code = ""; this.go("/"); this.welcome(); } }, svg('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"/>'))));
+  }
+  private invite() {
+    return shareLink(`${location.origin}/t/${this.table}`, "Come and eat with me. The spoons are too long.", "Link copied. Send it to somebody hungry.");
+  }
+
+  /* ------------------------------------------------------------------- frame */
 
   private resize() {
     const w = innerWidth, h = innerHeight;
     // Very large screens get slightly softer glass rather than a slow game.
     const dpr = Math.max(0.6, Math.min(devicePixelRatio, 2, Math.sqrt(3.4e6 / (w * h))) * this.quality);
     this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, 4);
+    if (!this.story) return;
+    const { plan, panel, tall } = planRose(w, h);
+    this.rose.move(plan);
+    this.story.fit(panel, tall);
   }
 
   private listen() {
-    let wait = 0;
+    let soon = 0;
     addEventListener("resize", () => {
-      clearTimeout(wait);
-      wait = window.setTimeout(() => this.resize(), 120);
+      clearTimeout(soon);
+      soon = window.setTimeout(() => this.resize(), 120);
     });
+    addEventListener("popstate", () => this.route());
     const s = this.supper;
     canvas.addEventListener("pointerdown", (e) => {
+      this.sound.wake();
       canvas.setPointerCapture(e.pointerId);
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      if (this.story) return this.touchWindow(e.clientX, e.clientY);
       s.pointerDown(e.clientX, e.clientY, e.pointerType !== "mouse");
     });
     canvas.addEventListener("pointermove", (e) => {
+      if (this.story) {
+        if (e.pointerType === "mouse") this.look(this.rose.hit(e.clientX, e.clientY));
+        return;
+      }
       const last = e.getCoalescedEvents?.().at(-1) ?? e;
       s.pointerMove(last.clientX, last.clientY, e.pointerType !== "mouse");
     });
@@ -92,11 +364,18 @@ class App {
     canvas.addEventListener("pointercancel", (e) => s.pointerUp(e.clientX, e.clientY));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("keydown", (e) => {
-      if (e.target instanceof HTMLInputElement || e.repeat || e.metaKey || e.ctrlKey) return;
+      this.sound.wake();
+      if (e.target instanceof HTMLInputElement || e.repeat || e.metaKey || e.ctrlKey || this.story) return;
       if (s.playing && (e.code === "Space" || e.code.startsWith("Arrow"))) e.preventDefault();
       s.key(e.code, true);
     });
     addEventListener("keyup", (e) => s.key(e.code, false));
+  }
+  /** Tap somebody in the finished window to see what they gave, and to send them a heart. */
+  private touchWindow(x: number, y: number) {
+    const k = this.rose.hit(x, y);
+    this.look(k === this.rose.focus && matchMedia("(pointer: coarse)").matches ? -1 : k);
+    if (k > 0) this.supper.thank(this.rose.seats[k]);
   }
 
   private frame(ms: number) {
@@ -106,8 +385,14 @@ class App {
     const v = this.view, atDoor = this.door ? 1 : 0;
     v.veil = ease(v.veil, atDoor, 4, dt);
     v.titled = ease(v.titled, atDoor, 5, dt);
-    v.dim = ease(v.dim, this.fade, 6, dt);
-    this.supper.frame(now, dt);
+    v.dim = this.rose.fade = ease(v.dim, this.fade, this.fade ? 6 : 11, dt);
+    v.away = ease(v.away, this.leaving, 6, dt);
+    this.supper.frame(now, dt, !this.story && !this.hall);
+    if (this.story) {
+      const w = this.supper.world;
+      this.rose.draw(dt, now);
+      if (w.phase === "window") this.story.seconds(Math.max(0, Math.ceil(w.until - w.clock)));
+    }
     requestAnimationFrame((t) => this.frame(t));
   }
   /** If frames keep arriving late, draw fewer pixels. */
@@ -121,87 +406,8 @@ class App {
     }
   }
 
-  /* ------------------------------------------------------------------- rooms */
-
-  /** The front door, with a table of villagers eating behind it. */
-  private welcome() {
-    document.getElementById("tools")?.remove();
-    canvas.classList.remove("eating");
-    says.hush();
-    this.demo = new SoloLink(undefined, true);
-    this.supper.connect(this.demo);
-    this.supper.world.load(this.demo.host.table.state());
-    this.view.sitAt(0);
-    this.fade = 1;
-    this.door?.close();
-    this.door = new Door(this.me, { invited: !!this.code, change: () => this.dress(), sit: (friends) => void this.sit(friends) });
-    this.door.open(ui);
-    this.dress();
-  }
-  /** Your chosen guest sits in the chair at the bottom of the window. */
-  private dress() {
-    const seat = this.demo?.host.table.seats[0];
-    if (seat) Object.assign(seat, { name: this.me.name, guest: this.me.guest });
-    Object.assign(this.supper.world.faces[0], { name: this.me.name, guest: this.me.guest, who: Who.VILLAGER });
-  }
-
-  private async sit(friends: boolean) {
-    this.fade = 0;
-    const started = performance.now();
-    let link: Link;
-    const rehearse = new URLSearchParams(location.search).get("rehearse");
-    if (rehearse) (link = new SoloLink(Number(new URLSearchParams(location.search).get("seed")) || 5) as Link & SoloLink).rehearse(rehearse.split(","));
-    else try {
-      const code = this.code || (friends ? Math.random().toString(36).slice(2, 7).padEnd(5, "x") : "");
-      link = await LiveLink.open(code ? `/api/table/${code}` : "/api/sit");
-    } catch {
-      link = new SoloLink();
-      note("Nobody else is up. The villagers will eat with you.");
-    }
-    await new Promise((r) => setTimeout(r, Math.max(0, 260 - (performance.now() - started))));
-    this.door?.close();
-    this.door = null;
-    this.view.veil = this.view.titled = 0;
-    const s = this.supper;
-    s.lesson = keep.get("taught") ? 4 : 0;
-    this.take(link);
-    this.demo = null;
-    canvas.classList.add("eating");
-    this.tools();
-  }
-
-  /** Take a chair at the other end of this line. */
-  private take(link: Link) {
-    this.supper.connect(link);
-    link.onLost = () => void this.again();
-    link.send({ t: "sit", name: this.me.name, guest: this.me.guest, epithet: keep.get("epithet") ?? "", fresh: !keep.get("taught"), key: this.key });
-  }
-  /** The line dropped. Phones do this all the time, so quietly try to get the same chair back. */
-  private async again() {
-    note("Finding your chair again…", 9);
-    for (let i = 0; i < 6 && !this.door; i++) {
-      try {
-        const link = await LiveLink.open(`/api/table/${this.table}`, 4000);
-        if (this.door) return link.close();
-        this.take(link);
-        return note("There you are.", 1.6);
-      } catch {
-        await new Promise((r) => setTimeout(r, 600 * (i + 1)));
-      }
-    }
-    if (this.door) return;
-    note("We lost the table. Here is the door again.");
-    this.welcome();
-  }
-
-  private tools() {
-    document.getElementById("tools")?.remove();
-    ui.append(h("div", { id: "tools" },
-      h("button", { "aria-label": "Leave the table", title: "Leave the table", onclick: () => this.welcome() }, svg('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"/>'))));
-  }
-
   peek() {
-    return { ...this.supper.peek(), door: !!this.door, fps: this.slow, quality: this.quality };
+    return { ...this.supper.peek(), door: !!this.door, story: !!this.story, fps: this.slow, quality: this.quality };
   }
 }
 
@@ -216,6 +422,6 @@ function start() {
 }
 // Names are painted onto the glass, so the lettering has to arrive first. Three seconds is long enough to wait.
 Promise.race([
-  Promise.all([document.fonts.load("780 40px 'Grenze Gotisch Variable'", "Long Spoons"), document.fonts.load("600 23px 'Grenze'", "Maud")]),
-  new Promise((r) => setTimeout(r, 3000)),
+  Promise.all([document.fonts.load("780 40px 'Grenze Gotisch Variable'", "Long Spoons"), document.fonts.load("600 23px 'Grenze'", "Maud"), document.fonts.load("400 23px 'Grenze'", "Maud")]),
+  wait(3000),
 ]).then(start, start);

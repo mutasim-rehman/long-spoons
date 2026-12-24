@@ -38,16 +38,22 @@ export class Renderer {
   /** Device pixels per CSS pixel. */
   dpr = 1;
   time = 0;
-  readonly panes = new Float32Array(16).fill(1);
-  readonly warmth = new Float32Array(16);
+  readonly panes = new Float32Array(32).fill(1);
+  readonly warmth = new Float32Array(32);
+  /** How far along each group of panes is, from 0 to 1. Above 1 the whole group is lit. */
+  readonly build = new Float32Array(32).fill(3);
+  /** Counts how often the atlas has been wiped, so others know to draw their sprites again. */
+  wiped = 0;
+  /** Which still picture is behind everything: the table or the finished window. */
+  scene = 0;
   onRestore: () => void = () => {};
 
   private hdr = true;
   private ground!: Program; private sprites!: Program; private down!: Program; private up!: Program;
   private raysP!: Program; private final!: Program;
   private noise!: WebGLTexture;
-  private groundTex: [WebGLTexture, WebGLTexture] | null = null;
-  private scene!: Target; private chain: Target[] = []; private rays!: Target;
+  private readonly grounds: ([WebGLTexture, WebGLTexture] | null)[] = [null, null];
+  private lit!: Target; private chain: Target[] = []; private rays!: Target;
   private fullVao!: WebGLVertexArrayObject; private spriteVao!: WebGLVertexArrayObject;
   private vbo!: WebGLBuffer;
   private verts = new Float32Array(MAX_QUADS * 4 * FLOATS);
@@ -115,7 +121,7 @@ export class Renderer {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     this.clearAtlas();
-    this.groundTex = null;
+    this.grounds.fill(null);
   }
 
   resize(w: number, h: number, dpr: number) {
@@ -124,8 +130,8 @@ export class Renderer {
     const ph = Math.max(1, Math.round(h * dpr));
     this.canvas.width = pw;
     this.canvas.height = ph;
-    for (const t of [this.scene, this.rays, ...this.chain]) if (t) this.drop(t);
-    this.scene = this.target(pw, ph);
+    for (const t of [this.lit, this.rays, ...this.chain]) if (t) this.drop(t);
+    this.lit = this.target(pw, ph);
     this.chain = [];
     for (let i = 0, cw = pw >> 1, ch = ph >> 1; i < 5 && cw > 4 && ch > 4; i++, cw >>= 1, ch >>= 1) this.chain.push(this.target(cw, ch));
     this.rays = this.target(Math.max(1, pw >> 2), Math.max(1, ph >> 2));
@@ -133,13 +139,13 @@ export class Renderer {
 
   /* ---------------------------------------------------------------- art in */
 
-  /** Paint the still part of the window at full screen resolution. */
-  paintGround(seed: number, draw: (g: Glazier, w: number, h: number) => void) {
+  /** Paint a still picture at full screen resolution. */
+  paintGround(seed: number, draw: (g: Glazier, w: number, h: number) => void, scene = 0) {
     const pair = this.sheet(Math.round(this.width * this.dpr), Math.round(this.height * this.dpr), this.dpr, 0, 0);
     draw(new Glazier(pair[0], pair[1], rng(seed)), this.width, this.height);
     const gl = this.gl;
-    if (this.groundTex) this.groundTex.forEach((t) => gl.deleteTexture(t));
-    this.groundTex = pair.map((c) => {
+    this.grounds[scene]?.forEach((t) => gl.deleteTexture(t));
+    this.grounds[scene] = pair.map((c) => {
       const t = texture(gl, gl.CLAMP_TO_EDGE, gl.LINEAR);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas as HTMLCanvasElement);
@@ -150,6 +156,7 @@ export class Renderer {
   clearAtlas() {
     const gl = this.gl;
     if (this.atlasTex) this.atlasTex.forEach((t) => gl.deleteTexture(t));
+    this.wiped++;
     this.atlasTex = [0, 1].map(() => {
       const t = texture(gl, gl.CLAMP_TO_EDGE, gl.LINEAR);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, PAGE, PAGE);
@@ -241,13 +248,15 @@ export class Renderer {
     if (gl.isContextLost()) return;
     const pw = this.canvas.width, ph = this.canvas.height;
     gl.disable(gl.BLEND);
-    this.into(this.scene);
+    this.into(this.lit);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (this.groundTex) {
-      this.light(this.ground, sky, this.groundTex);
+    const ground = this.grounds[this.scene];
+    if (ground) {
+      this.light(this.ground, sky, ground);
       gl.uniform1fv(this.ground.u.uPane, this.panes);
       gl.uniform1fv(this.ground.u.uGlow, this.warmth);
+      gl.uniform1fv(this.ground.u.uBuild, this.build);
       gl.bindVertexArray(this.fullVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
@@ -263,7 +272,7 @@ export class Renderer {
       gl.disable(gl.BLEND);
     }
     gl.bindVertexArray(this.fullVao);
-    let from = this.scene;
+    let from = this.lit;
     this.chain.forEach((t, i) => {
       this.pass(this.down, t, from);
       gl.uniform1f(this.down.u.uKnee, i === 0 ? 0.55 : 0);
@@ -271,7 +280,7 @@ export class Renderer {
       from = t;
     });
     if (sky.rays > 0.001) {
-      this.pass(this.raysP, this.rays, this.chain[1] ?? this.scene);
+      this.pass(this.raysP, this.rays, this.chain[1] ?? this.lit);
       gl.uniform2f(this.raysP.u.uFrom, sky.sun[0] / (pw / ph), 1 - sky.sun[1]);
       gl.uniform1f(this.raysP.u.uSeed, this.time % 7);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -288,8 +297,8 @@ export class Renderer {
     gl.viewport(0, 0, pw, ph);
     const f = this.final;
     gl.useProgram(f.p);
-    this.bind(0, this.scene.tex, f.u.uTex);
-    this.bind(1, (this.chain[0] ?? this.scene).tex, f.u.uBloom);
+    this.bind(0, this.lit.tex, f.u.uTex);
+    this.bind(1, (this.chain[0] ?? this.lit).tex, f.u.uBloom);
     this.bind(2, this.rays.tex, f.u.uRaysTex);
     gl.uniform1f(f.u.uBloomGain, sky.bloom);
     gl.uniform1f(f.u.uRaysGain, sky.rays);
@@ -342,6 +351,10 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     return { tex, fbo, w, h };
+  }
+  /** Give the graphics card its memory back. For renderers that only take one picture. */
+  close() {
+    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
   private drop(t: Target) {
     this.gl.deleteTexture(t.tex);

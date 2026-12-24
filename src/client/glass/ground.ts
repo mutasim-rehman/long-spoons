@@ -6,10 +6,11 @@ import { C, CHAIRS } from "./palette.ts";
 
 /** Which light each pane listens to. 0 to 6 are the chairs, counted from yours. */
 export const PANE = { TABLE: 8, GROUND: 9, BORDER: 10, CLOCK: 11 } as const;
+/** How a pane says which group it belongs to. The middle of a band of eight, so soft edges can't change the answer. */
+export const mark = (id: number) => (id * 8 + 4) / 255;
 
 /** Paint the still part of the window. `turn` is the chair you sit in. */
 export function paintGround(g: Glazier, L: Layout, turn: number) {
-  const mark = (id: number) => (id * 16 + 1) / 255;
   const { w, h } = L;
   const thin = L.pane * 0.026 + 0.7, mid = L.pane * 0.04 + 0.9, thick = L.pane * 0.06 + 1.3;
 
@@ -146,7 +147,7 @@ export function paintGround(g: Glazier, L: Layout, turn: number) {
 }
 
 /** A little painted leaf spray, the background doodle of nearly every medieval window. */
-function sprig(g: Glazier, x: number, y: number, s: number, turn: number, a: number) {
+export function sprig(g: Glazier, x: number, y: number, s: number, turn: number, a: number) {
   g.at(x, y, () => {
     g.brush([[0, 10], [0, 0], [0, -10]], 1.6, a);
     for (const side of [-1, 1]) {
