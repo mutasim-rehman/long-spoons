@@ -14,6 +14,8 @@ export interface Says {
   /** Put words over the window. `title` is the news, `hint` is what to do about it. */
   say(title: string, hint?: string, seconds?: number): void;
   hush(): void;
+  /** Where the words are on the screen, if there are any. */
+  box(): { left: number; right: number; bottom: number } | null;
 }
 export interface Events {
   seated(w: World): void;
@@ -63,6 +65,7 @@ export class Supper {
 
   constructor(readonly view: View, private readonly sound: Sound, private readonly words: Says, private readonly on: Events) {
     this.fx = new Effects(view);
+    this.fx.news = () => words.box();
     this.fx.onMunch = () => sound.nibble();
     view.under = () => this.fx.low(this.world);
     view.over = () => this.fx.high();

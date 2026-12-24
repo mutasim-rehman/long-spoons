@@ -38,6 +38,16 @@ const says = {
   hush() {
     saying.classList.remove("on");
   },
+  /** Where the words are at the moment, so that nothing else is written on top of them. */
+  box() {
+    if (!saying.classList.contains("on")) return null;
+    const lines = [...saying.children].map((p) => {
+      const r = document.createRange();
+      r.selectNodeContents(p);
+      return r.getBoundingClientRect();
+    }).filter((r) => r.width);
+    return lines.length ? { left: Math.min(...lines.map((r) => r.left)), right: Math.max(...lines.map((r) => r.right)), bottom: Math.max(...lines.map((r) => r.bottom)) } : null;
+  },
 };
 
 class App {

@@ -24,6 +24,8 @@ export class Effects {
   readonly mouse = { x: 0.3, y: -0.9, face: 1, fat: 0, eaten: 0, chew: 0, out: 0, run: 0 };
   onMunch: () => void = () => {};
   private wiped = 0;
+  /** Where the announcement is, if there is one. */
+  news: () => { left: number; right: number; bottom: number } | null = () => null;
   /** Tonight he has a chair, so he is not under the table. */
   seated = false;
 
@@ -64,8 +66,10 @@ export class Effects {
     for (let i = 0; i < n; i++) this.add({ s: kit.foods[food], x: x + some(14) * fs, y, vx: some(170) * fs, vy: -Math.random() * 130 * fs, g: 620 * fs, life: 0.5 + Math.random() * 0.3, size: fs * (0.1 + Math.random() * 0.1), spin: some(12), turn: some(6), fx: { light: 0.5, warm: 0.6 } });
   }
   say(text: string, x: number, y: number, o: { colour?: string; life?: number; size?: number; rise?: number } = {}) {
-    const s = this.v.words(text, o.colour), k = Math.max(this.v.s, 0.6) * (o.size ?? 0.9), half = (s.w * k) / 2 + 8;
-    this.add({ s, word: [text, o.colour], x: clamp(x, half, this.v.L.w - half), y: Math.max(34, y), vy: -(o.rise ?? 34) * this.v.s, life: o.life ?? 1.4, size: k, turn: some(0.12), fx: { light: 0.9, warm: 1 } });
+    const s = this.v.words(text, o.colour), k = Math.max(this.v.s, 0.6) * (o.size ?? 0.9), half = (s.w * k) / 2 + 8, life = o.life ?? 1.4, at = clamp(x, half, this.v.L.w - half);
+    // Words rise, but never off the screen or into an announcement.
+    const news = this.news(), top = news && at + half > news.left && at - half < news.right ? news.bottom + 20 * k : 34, from = Math.max(top, y);
+    this.add({ s, word: [text, o.colour], x: at, y: from, vy: -Math.min((o.rise ?? 34) * this.v.s, (from - top) / life), life, size: k, turn: some(0.12), fx: { light: 0.9, warm: 1 } });
   }
   /** A small heart, delivered by hand. */
   heart(x0: number, y0: number, x: number, y: number) {
