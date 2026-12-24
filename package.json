@@ -9,13 +9,15 @@
     "dev": "vite",
     "dev:server": "wrangler dev --port 8787",
     "build": "vite build",
-    "check": "tsc -p .",
+    "check": "tsc -p . && tsc -p src/server",
     "test": "vitest run",
     "balance": "tsx scripts/balance.ts",
     "deploy": "vite build && wrangler deploy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@fontsource-variable/grenze-gotisch": "^5.3.1",
+    "@fontsource/grenze": "^5.3.1",
     "playwright-core": "^1.66.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

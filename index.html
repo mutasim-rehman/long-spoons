@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Long Spoons</title>
+    <meta name="description" content="A multiplayer supper for strangers. Your spoon is too long to feed yourself, so feed somebody else." />
+    <meta name="theme-color" content="#070a1c" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/client/ui/style.css" />
+  </head>
+  <body>
+    <canvas id="glass" aria-label="A stained glass window showing guests around a supper table"></canvas>
+    <div id="say" role="status" aria-live="polite"><p class="news"></p><p class="hint"></p></div>
+    <div id="ui"></div>
+    <noscript><p class="plain">Long Spoons needs JavaScript. The window is drawn by it.</p></noscript>
+    <script type="module" src="/src/client/main.ts"></script>
+  </body>
+</html>

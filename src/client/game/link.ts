@@ -1,0 +1,112 @@
+import { Host, RATE } from "../../shared/host.ts";
+import { type Act, decodeTick, encodeMove, type Msg, type Tick } from "../../shared/protocol.ts";
+
+/** A line to a table, wherever it runs. */
+export interface Link {
+  readonly live: boolean;
+  onMsg: (m: Msg) => void;
+  onTick: (t: Tick) => void;
+  onLost: () => void;
+  send(a: Act): void;
+  move(x: number, y: number, food: number): void;
+  /** Called once a frame. */
+  step(dt: number): void;
+  close(): void;
+}
+
+/** A table that runs in this browser tab. Used alone, offline, and behind the title. */
+export class SoloLink implements Link {
+  readonly live = false;
+  onMsg: Link["onMsg"] = () => {};
+  onTick: Link["onTick"] = () => {};
+  onLost = () => {};
+  readonly host: Host;
+  private owed = 0;
+
+  constructor(seed = Math.floor(Math.random() * 2 ** 31), watch = false) {
+    this.host = new Host(seed, "");
+    this.host.join("me", {
+      say: (m) => this.onMsg(m),
+      show: (b) => {
+        const t = decodeTick(b);
+        if (t) this.onTick(t);
+      },
+    });
+    if (watch) {
+      this.host.table.begin();
+      this.host.table.out.length = 0;
+    }
+  }
+  send(a: Act) {
+    this.host.act("me", a);
+  }
+  move(x: number, y: number, food: number) {
+    this.host.bytes("me", encodeMove(x, y, food));
+  }
+  step(dt: number) {
+    this.owed = Math.min(this.owed + dt, 0.5);
+    while (this.owed > 1 / RATE) {
+      this.owed -= 1 / RATE;
+      this.host.step(1 / RATE);
+    }
+  }
+  close() {
+    this.host.leave("me");
+  }
+}
+
+/** A table on the server, shared with other people. */
+export class LiveLink implements Link {
+  readonly live = true;
+  onMsg: Link["onMsg"] = () => {};
+  onTick: Link["onTick"] = () => {};
+  onLost = () => {};
+  private readonly ws: WebSocket;
+  private done = false;
+
+  private constructor(ws: WebSocket) {
+    this.ws = ws;
+    ws.binaryType = "arraybuffer";
+    ws.onmessage = (e) => {
+      if (typeof e.data === "string") this.onMsg(JSON.parse(e.data) as Msg);
+      else {
+        const t = decodeTick(e.data as ArrayBuffer);
+        if (t) this.onTick(t);
+      }
+    };
+    ws.onclose = ws.onerror = () => {
+      if (!this.done) this.onLost();
+      this.done = true;
+    };
+  }
+
+  /** Resolves once the line is open, or rejects within `patience` milliseconds. */
+  static open(path: string, patience = 6000): Promise<LiveLink> {
+    return new Promise((ok, no) => {
+      const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+      const late = setTimeout(() => {
+        ws.close();
+        no(new Error("The door is stuck"));
+      }, patience);
+      ws.onopen = () => {
+        clearTimeout(late);
+        ok(new LiveLink(ws));
+      };
+      ws.onerror = ws.onclose = () => {
+        clearTimeout(late);
+        no(new Error("Nobody answered the door"));
+      };
+    });
+  }
+  send(a: Act) {
+    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(a));
+  }
+  move(x: number, y: number, food: number) {
+    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(encodeMove(x, y, food));
+  }
+  step() {}
+  close() {
+    this.done = true;
+    this.ws.close(1000);
+  }
+}

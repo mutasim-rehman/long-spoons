@@ -1,0 +1,530 @@
+import { FOODS, NONE } from "../../shared/foods.ts";
+import { clamp, ease, smooth } from "../../shared/math.ts";
+import { type Msg, type NightRecord, Who } from "../../shared/protocol.ts";
+import { STRANGERS } from "../../shared/strangers.ts";
+import { gust, STRANGER } from "../../shared/table.ts";
+import type { Sound } from "../audio/sound.ts";
+import { Effects } from "./fx.ts";
+import type { Link } from "./link.ts";
+import { Spoon } from "./spoon.ts";
+import type { Hand, View } from "./view.ts";
+import { type Refusal, World } from "./world.ts";
+
+export interface Says {
+  /** Put words over the window. `title` is the news, `hint` is what to do about it. */
+  say(title: string, hint?: string, seconds?: number): void;
+  hush(): void;
+}
+export interface Events {
+  seated(w: World): void;
+  window(r: NightRecord, w: World): void;
+  begin(w: World): void;
+  bye(why: "asleep" | "old" | "full"): void;
+}
+
+const NO: Partial<Record<Refusal, string>> = { stuffed: "Full!", king: "King first!", wrong: "Not that." };
+/** How close, in guest-pane radii, counts as in the mouth. */
+const BITE = 0.6;
+
+/** One person at one table: turns hand movements into deeds, and news from the table into a show. */
+export class Supper {
+  world = new World(0.1);
+  readonly fx: Effects;
+  readonly spoon = new Spoon();
+  food = NONE;
+  private bites = 0;
+  private link: Link | null = null;
+  private readonly hand: Hand = { x: 0, y: 0, food: NONE, qx: 0, qy: 0, strain: 0 };
+
+  private pointer = { x: 0, y: 0, x0: 0, y0: 0, at: 0, down: false, drag: false, touch: false, seen: false, lift: 0 };
+  private keys = new Set<string>();
+  private keyAim = { x: 0, y: 0, on: false };
+  /** After a tap: what the spoon is walking to. */
+  private errand: { dish: number } | { seat: number } | null = null;
+  private selfTry = 0;
+  private dwell = 0; private scoopFor = 0; private lastSent = 0; private sent = { x: 9, y: 9, food: -1 };
+  private saidNo = -1; private lateFor: { at: number; fn: () => void }[] = [];
+  private now = 0;
+  private snore = 0;
+  /** The one lesson. 0 pick up, 1 try to eat, 2 feed someone, 3 be fed, 4 done. */
+  lesson = 4;
+  private lessonAt = 0;
+  private lastFeeder = -1;
+
+  constructor(readonly view: View, private readonly sound: Sound, private readonly words: Says, private readonly on: Events) {
+    this.fx = new Effects(view);
+    this.fx.onMunch = () => sound.nibble();
+    view.under = () => this.fx.low(this.world);
+    view.over = () => this.fx.high();
+  }
+
+  get playing() {
+    return this.world.you >= 0 && this.link !== null;
+  }
+
+  /** Sit at a table. The old one, if any, is left behind. */
+  connect(link: Link, delay = link.live ? 0.13 : 0.09) {
+    this.link?.close();
+    this.link = link;
+    this.world = new World(delay);
+    this.lateFor = [];
+    this.fx.clear();
+    this.food = NONE;
+    this.errand = null;
+    link.onMsg = (m) => this.hear(m);
+    link.onTick = (t) => this.world.tick(t, this.now);
+  }
+  disconnect() {
+    this.link?.close();
+    this.link = null;
+  }
+
+  /* ------------------------------------------------------------------ frame */
+
+  frame(now: number, dt: number) {
+    this.now = now;
+    this.link?.step(dt);
+    const w = this.world;
+    w.step(now, dt);
+    while (this.lateFor.length && this.lateFor[0].at <= now) this.lateFor.shift()!.fn();
+    const active = this.playing && w.phase === "supper";
+    if (active) this.play(dt);
+    else this.hand.strain = 0;
+    this.fx.step(dt);
+    if (w.stranger === "wind" && !w.sated) {
+      const g = this.gale();
+      const power = Math.hypot(g.x, g.y) / 0.2;
+      if (Math.random() < dt * 34 * power) this.fx.gust(g.x, g.y, Math.min(1, power));
+    }
+    if ((this.snore -= dt) < 0) {
+      this.snore = 1.5;
+      w.faces.forEach((f, i) => {
+        if (f.dozing || (i === STRANGER && w.sated && f.who && f.guest !== "sun")) {
+          const m = this.view.mouth(i, f.guest);
+          this.fx.snore(m.x + this.view.L.pane * 0.5, m.y - this.view.L.pane * 0.8);
+        }
+      });
+    }
+    this.sound.mood(w, this.view.dawn, active);
+    this.view.draw(w, active ? this.hand : null, dt, now);
+  }
+
+  private later(seconds: number, fn: () => void) {
+    this.lateFor.push({ at: this.now + seconds, fn });
+    this.lateFor.sort((a, b) => a.at - b.at);
+  }
+
+  /** The wind on this screen, in table units. */
+  private gale() {
+    const w = this.world, on = w.stranger === "wind" && !w.sated;
+    if (!on) return { x: 0, y: 0 };
+    const g = gust(w.clock, 0.2 * (1 - 0.45 * w.faces[STRANGER].full));
+    return this.view.turn.toView(g.x, g.y);
+  }
+
+  private play(dt: number) {
+    const { view, world: w, spoon, hand, pointer: p } = this, { L } = view, u = L.unit, me = w.faces[w.you];
+    const mine = view.mouth(w.you, me.guest), home = { x: L.seats[0].x, y: L.seats[0].y + 10 * view.s };
+
+    // Hold still for a moment and a touch becomes a drag.
+    if (p.down && p.touch && !p.drag && this.now - p.at > 0.2) p.drag = true;
+
+    // Where the hand wants the spoon to be.
+    let tx = spoon.tx * u, ty = spoon.ty * u, trying = false;
+    this.steerWithKeys(dt);
+    if (this.keyAim.on) [tx, ty] = [this.keyAim.x, this.keyAim.y];
+    else if (p.seen && (!p.touch || (p.down && p.drag))) {
+      p.lift = ease(p.lift, p.touch ? 1 : 0, 12, dt);
+      const dx = p.x - home.x, dy = p.y - (home.y + L.pane), d = Math.hypot(dx, dy) || 1, off = p.lift * 60;
+      tx = p.x + (dx / d) * off * 0.6;
+      ty = p.y + Math.min(0, dy / d) * off - off * 0.2;
+      this.errand = null;
+    }
+    tx = clamp(tx, 6, L.w - 6);
+    ty = clamp(ty, 6, L.h - 6);
+    if (this.selfTry > 0) {
+      this.selfTry -= dt;
+      [tx, ty] = [mine.x, mine.y - 2];
+    }
+
+    // The whole game: you can never quite reach your own mouth.
+    const wall = L.pane * 1.46, dx = tx - home.x, dy = ty - home.y, d = Math.hypot(dx, dy);
+    trying = this.food !== NONE && (this.selfTry > 0 || Math.hypot(tx - mine.x, ty - mine.y) < L.pane * 0.95) && (p.down || !p.touch || this.selfTry > 0);
+    if (d < wall) {
+      const a = clamp(Math.atan2(dx, -dy), -1.75, 1.75);
+      tx = home.x + Math.sin(a) * wall;
+      ty = home.y - Math.cos(a) * wall;
+    }
+    this.strain(trying, dt);
+
+    if (this.errand) {
+      const goal = "dish" in this.errand ? view.dish(this.errand.dish, w.spin) : view.mouth(this.errand.seat, w.faces[this.errand.seat].guest);
+      spoon.walk(goal.x / u, goal.y / u);
+    } else if (!spoon.goal || p.drag || !p.touch || this.keyAim.on || this.selfTry > 0) spoon.aim(tx / u, ty / u);
+
+    const reach = Math.hypot(spoon.x * u - home.x, spoon.y * u - home.y) / (Math.hypot(L.w, L.h) * 0.62);
+    const slip = this.food === NONE ? -1 : FOODS[this.food].slip;
+    const fell = spoon.step(dt, clamp(reach), slip, smooth(0.24, 0.02, me.full), this.gale(), this.now);
+    // The real tip obeys the same wall as the target.
+    const rx = spoon.x * u - home.x, ry = spoon.y * u - home.y, rd = Math.hypot(rx, ry);
+    if (rd < wall * 0.97 && rd > 1) {
+      spoon.x = (home.x + (rx / rd) * wall * 0.97) / u;
+      spoon.y = (home.y + (ry / rd) * wall * 0.97) / u;
+      spoon.vx *= 0.7; spoon.vy *= 0.7;
+    }
+    const jig = hand.strain * 2.4;
+    hand.x = spoon.x * u + Math.sin(this.now * 47) * jig;
+    hand.y = spoon.y * u + Math.cos(this.now * 41) * jig;
+    hand.qx = spoon.qx * u;
+    hand.qy = spoon.qy * u;
+
+    if (fell && this.food !== NONE) this.lose();
+    if (this.food === NONE || this.scoopFor > 0) this.scoop(dt);
+    else if (this.nearDish(0.15) >= 0 && spoon.speed < 0.5) this.scoop(dt);
+    if (this.food !== NONE) this.offer(dt);
+    hand.food = this.food;
+    this.report();
+  }
+
+  private steerWithKeys(dt: number) {
+    const k = this.keys, L = this.view.L, x = +(k.has("ArrowRight") || k.has("KeyD")) - +(k.has("ArrowLeft") || k.has("KeyA")), y = +(k.has("ArrowDown") || k.has("KeyS")) - +(k.has("ArrowUp") || k.has("KeyW"));
+    if (!x && !y) return;
+    if (!this.keyAim.on) this.keyAim = { x: this.hand.x, y: this.hand.y, on: true };
+    const v = (L.unit * 1.75 * dt) / Math.hypot(x, y);
+    this.keyAim.x = clamp(this.keyAim.x + x * v, 10, L.w - 10);
+    this.keyAim.y = clamp(this.keyAim.y + y * v, 10, L.h - 10);
+    this.errand = null;
+  }
+
+  private strain(trying: boolean, dt: number) {
+    const h = this.hand, was = h.strain;
+    h.strain = trying ? Math.min(1, h.strain + dt * 1.7) : Math.max(0, h.strain - dt * 3);
+    if (was < 0.42 && h.strain >= 0.42) {
+      const p = this.view.L.seats[0];
+      this.fx.say("Too long!", p.x, p.y - this.view.L.pane * 1.75, { size: 1.15, life: 1.5 });
+      this.sound.tooLong();
+      if (this.lesson <= 2) this.teach(2);
+    }
+  }
+
+  private nearDish(reach: number): number {
+    const { view, world: w, spoon } = this, u = view.L.unit;
+    let best = -1, near = Math.max(reach, 24 / u);
+    for (let i = 0; i < w.dishes.length; i++) {
+      const p = view.dish(i, w.spin), d = Math.hypot(p.x / u - spoon.x, p.y / u - spoon.y);
+      if (d < near) [near, best] = [d, i];
+    }
+    return best;
+  }
+
+  private scoop(dt: number) {
+    const i = this.nearDish(0.2), empty = this.food === NONE;
+    if (i < 0 || this.spoon.speed > (empty ? 1.5 : 0.5) || (!empty && this.world.dishes[i] === this.food)) {
+      this.scoopFor = 0;
+      return;
+    }
+    this.scoopFor += dt;
+    if (this.scoopFor < (empty ? 0.09 : 0.45)) return;
+    this.scoopFor = 0;
+    this.food = this.world.dishes[i];
+    this.bites = FOODS[this.food].bites ?? 1;
+    this.errand = null;
+    this.saidNo = -1;
+    this.view.nudge(i);
+    this.sound.scoop(this.food);
+    if (this.lesson === 0) this.teach(1);
+  }
+
+  /** Is there a mouth here, and is it open? */
+  private offer(dt: number) {
+    const { view, world: w, hand } = this, pane = view.L.pane;
+    let at = -1, near = 1.15;
+    w.faces.forEach((f, i) => {
+      if (i === w.you || !f.who) return;
+      const m = view.mouth(i, f.guest), d = Math.hypot(m.x - hand.x, m.y - hand.y) / pane;
+      if (d < near) [near, at] = [d, i];
+    });
+    if (at < 0) {
+      this.saidNo = -1;
+      this.dwell = 0;
+      return;
+    }
+    const f = w.faces[at], waved = this.view.actors[w.you].wiggle.see(hand.x / view.L.unit, hand.y / view.L.unit, this.now), why = w.refusal(at, this.food, waved);
+    if (why) {
+      this.dwell = 0;
+      if (this.saidNo === at || near > 0.85) return;
+      this.saidNo = at;
+      const line = f.guest === "baby" && why === "shut" ? "Wiggle it!" : NO[why];
+      if (!line) return;
+      const m = view.mouth(at, f.guest);
+      view.actors[at].no = 1;
+      this.fx.say(line, m.x, m.y - pane * 0.9);
+      this.sound.refuse();
+      return;
+    }
+    if (near > BITE || view.actors[at].open < 0.5) return;
+    this.dwell += dt;
+    if (this.dwell < 0.06) return;
+    this.dwell = 0;
+    this.errand = null;
+    this.report(true);
+    this.link?.send({ t: "feed", to: at, food: this.food, wiggle: true });
+    if (f.guest !== "ghost") this.eaten(w.you, at, this.food, f.want === NONE || f.want === this.food);
+    if (this.lesson < 3) this.teach(3);
+    if (--this.bites <= 0) this.food = NONE;
+  }
+
+  private lose() {
+    const w = this.world, p = this.view.untip(w, this.hand.x + this.hand.qx, this.hand.y + this.hand.qy);
+    this.fx.drop(this.food, p.x, p.y);
+    this.sound.spill();
+    this.link?.send({ t: "spill", food: this.food, x: p.x, y: p.y });
+    this.food = NONE;
+    this.errand = null;
+  }
+
+  private report(now = false) {
+    if (!now && this.now - this.lastSent < 1 / 11) return;
+    const q = this.view.untip(this.world, this.hand.x, this.hand.y), s = this.sent;
+    if (Math.abs(q.x - s.x) + Math.abs(q.y - s.y) < 0.004 && s.food === this.food && !now) return;
+    this.lastSent = this.now;
+    this.sent = { x: q.x, y: q.y, food: this.food };
+    this.link?.move(q.x, q.y, this.food);
+  }
+
+  /* ------------------------------------------------------------------- hands */
+
+  pointerDown(x: number, y: number, touch: boolean) {
+    this.keyAim.on = false;
+    Object.assign(this.pointer, { x, y, x0: x, y0: y, at: this.now, down: true, drag: false, touch, seen: true, lift: 0 });
+  }
+  pointerMove(x: number, y: number, touch: boolean) {
+    const p = this.pointer;
+    if (this.keyAim.on && Math.hypot(x - p.x, y - p.y) < 3) return;
+    this.keyAim.on = false;
+    Object.assign(p, { x, y, touch, seen: true });
+    if (p.down && !p.drag && Math.hypot(x - p.x0, y - p.y0) > 9) p.drag = true;
+  }
+  pointerUp(x: number, y: number) {
+    const p = this.pointer, tap = !p.drag && this.now - p.at < 0.45;
+    p.down = false;
+    if (tap) this.tap(x, y);
+    p.drag = false;
+  }
+  private tap(x: number, y: number) {
+    if (!this.playing || this.world.phase !== "supper") return;
+    const { view, world: w } = this, L = view.L;
+    let seat = -1;
+    L.seats.forEach((s, k) => {
+      if (Math.hypot(s.x - x, s.y - y) < L.pane * 1.02) seat = view.turn.seatAt(k);
+    });
+    if (seat === w.you) {
+      if (this.food !== NONE && this.pointer.touch) this.selfTry = 1.15;
+      else this.beg();
+    } else if (seat >= 0 && w.faces[seat].who) {
+      if (this.food !== NONE && this.pointer.touch) this.errand = { seat };
+      else this.thank(seat);
+    } else if (this.pointer.touch) {
+      let dish = -1, near = 46;
+      w.dishes.forEach((_, i) => {
+        const p = view.dish(i, w.spin), d = Math.hypot(p.x - x, p.y - y);
+        if (d < near) [near, dish] = [d, i];
+      });
+      this.errand = dish >= 0 ? { dish } : null;
+      if (dish < 0) this.spoon.walk(x / L.unit, y / L.unit);
+    }
+  }
+  key(code: string, down: boolean) {
+    if (!down) return void this.keys.delete(code);
+    this.keys.add(code);
+    if (code === "Space") this.beg();
+    if (code === "KeyT" && this.lastFeeder >= 0) this.thank(this.lastFeeder);
+  }
+  beg() {
+    if (this.playing) this.link?.send({ t: "beg" });
+  }
+  thank(seat: number) {
+    if (this.playing) this.link?.send({ t: "thank", to: seat });
+  }
+
+  /* -------------------------------------------------------------------- news */
+
+  /** Speak, but only to somebody who is actually at the table. */
+  private tell(title: string, hint?: string, seconds?: number) {
+    if (this.playing) this.words.say(title, hint, seconds);
+  }
+
+  private hear(m: Msg) {
+    const w = this.world, v = this.view, me = w.you;
+    w.hear(m);
+    // Other people are drawn slightly in the past, so news about them waits to match.
+    const soon = (fn: () => void) => this.later(0.1, fn);
+    const mouth = (i: number) => v.mouth(i, w.faces[i].guest);
+    switch (m.t) {
+      case "welcome": {
+        v.sitAt(m.you);
+        const p = v.L.seats[0], u = v.L.unit;
+        this.spoon.place(p.x / u, (p.y - v.L.pane * 2) / u);
+        this.pointer.seen = false;
+        this.lessonAt = this.now;
+        this.on.seated(w);
+        if (this.lesson < 4) this.teach(0);
+        else if (w.phase === "supper") this.greet();
+        if (w.phase === "window" && w.record) this.on.window(w.record, w);
+        break;
+      }
+      case "full": this.on.bye("full"); break;
+      case "bye": this.on.bye(m.why); break;
+      case "begin":
+        this.fx.clear();
+        this.food = NONE;
+        this.on.begin(w);
+        this.greet();
+        this.sound.begin();
+        break;
+      case "window":
+        this.food = NONE;
+        this.on.window(m.record, w);
+        break;
+      case "fed":
+        if (m.from !== me || w.faces[m.to].guest === "ghost") soon(() => this.eaten(m.from, m.to, m.food, m.good));
+        break;
+      case "refuse":
+        if (m.from !== me) soon(() => { v.actors[m.to].no = 1; });
+        break;
+      case "half": soon(() => {
+        const p = mouth(STRANGER);
+        this.fx.float(m.food, p.x, p.y + 20 * v.s, 1.7);
+        this.fx.ring(p.x, p.y + 20 * v.s, 1.7);
+        this.fx.say("One more!", p.x, p.y - v.L.pane * 0.9, { life: 1.6 });
+        this.sound.half();
+      }); break;
+      case "fell": {
+        const p = v.L.toScreen(...toward(v.turn.slot(STRANGER), 0.94)), q = v.untip(w, p.x, p.y);
+        this.fx.drop(m.food, q.x, q.y);
+        this.sound.spill();
+        break;
+      }
+      case "howl": {
+        const p = mouth(STRANGER);
+        v.actors[STRANGER].glare = 1;
+        v.actors[STRANGER].flash = 0.6;
+        v.shake = 1;
+        this.fx.say("Aroooo!", p.x, p.y - v.L.pane, { size: 1.2, colour: "#ff8a5c" });
+        this.sound.howl();
+        break;
+      }
+      case "spill":
+        if (m.from !== me) soon(() => { this.fx.drop(m.food, m.x, m.y); this.sound.spill(0.4); });
+        break;
+      case "thank": {
+        const a = mouth(m.from), b = mouth(m.to);
+        this.fx.heart(a.x, a.y, b.x, b.y);
+        this.later(0.85, () => { v.actors[m.to].joy = 1.4; v.actors[m.to].hop = 1; this.sound.heart(m.to === me); });
+        break;
+      }
+      case "beg": {
+        const p = mouth(m.from);
+        this.fx.say("Aah!", p.x, p.y - v.L.pane * 0.95, { life: 1.1 });
+        this.sound.beg(v.turn.slot(m.from));
+        break;
+      }
+      case "knock":
+        v.actors[STRANGER].glare = 2;
+        v.shake = 0.35;
+        this.sound.knock();
+        if (this.lesson >= 4) this.tell("Somebody is at the door.", "", 2.4);
+        break;
+      case "arrive": {
+        const s = STRANGERS[m.stranger];
+        v.actors[STRANGER].here = 0;
+        v.actors[STRANGER].flash = 1.6;
+        this.sound.arrive(m.stranger);
+        this.tell(s.arrive, s.hint, 9);
+        break;
+      }
+      case "sated": {
+        const s = STRANGERS[w.faces[STRANGER].guest as keyof typeof STRANGERS], p = mouth(STRANGER);
+        w.faces.forEach((f, i) => {
+          if (!f.who) return;
+          this.later(0.1 + i * 0.07, () => {
+            Object.assign(v.actors[i], { hop: 1, joy: 2, flash: 1 });
+            const q = mouth(i);
+            this.fx.feast(q.x, q.y, false);
+          });
+        });
+        for (let i = 0; i < 3; i++) this.later(i * 0.15, () => this.fx.feast(p.x, p.y, true));
+        this.sound.sated(w.stranger === "sun");
+        if (s) this.tell(s.full, "", w.stranger === "sun" ? 6 : 4.5);
+        break;
+      }
+      case "leave": {
+        const s = STRANGERS[w.hours[w.hour]?.stranger ?? "moon"];
+        this.tell(s.sad, "", 4);
+        this.sound.leave();
+        break;
+      }
+    }
+  }
+
+  private greet() {
+    const w = this.world;
+    if (this.lesson < 4) return;
+    if (w.stranger) {
+      const s = STRANGERS[w.stranger];
+      this.tell(s.arrive, s.hint, 6);
+    } else if (w.hour === 0) this.tell("The longest night of the year.", "Feed each other until morning.", 5);
+  }
+
+  /** Someone just swallowed something. */
+  private eaten(from: number, to: number, food: number, good: boolean) {
+    const { view: v, world: w } = this, a = v.actors[to], p = v.mouth(to, w.faces[to].guest), mine = to === w.you;
+    Object.assign(a, { chew: 0.72, flash: good ? 1.1 : 0.45, hop: good ? 1 : 0.4 });
+    this.fx.crumbs(food, p.x, p.y + 6 * v.s);
+    this.fx.feast(p.x, p.y, good);
+    this.sound.eat(v.turn.slot(to), good, mine, from === w.you);
+    if (!good && to !== STRANGER) a.no = 0.5;
+    if (!mine) return;
+    this.lastFeeder = from;
+    v.actors[from].joy = 0.8;
+    if (this.lesson === 3) this.teach(4);
+  }
+
+  /* ------------------------------------------------------------------ lesson */
+
+  private teach(step: number) {
+    this.lesson = step;
+    this.lessonAt = this.now;
+    const touch = this.pointer.touch || matchMedia("(pointer: coarse)").matches, say = this.words;
+    if (step === 0) say.say("You are hungry.", touch ? "Tap some food, or drag your spoon to it." : "Your mouse is a very long spoon. Get some food.", 60);
+    else if (step === 1) say.say("Now eat it.", touch ? "Bring it to your own mouth, at the bottom." : "That's you at the bottom.", 60);
+    else if (step === 2) this.later(0.9, () => { if (this.lesson === 2) say.say("Your spoon is too long to feed yourself.", "Feed somebody else.", 60); });
+    else if (step === 3) say.say("They liked that.", "Now wait.", 9);
+    else {
+      this.later(0.6, () => say.say("That's the whole game.", "Feed them, and they feed you.", 6));
+      try { localStorage.setItem("taught", "1"); } catch { /* private window */ }
+    }
+  }
+  /** Seconds since the lesson last moved on. */
+  get stuckFor() {
+    return this.lesson < 4 ? this.now - this.lessonAt : 0;
+  }
+
+  /** Where things are on screen, for tests and for the curious. */
+  peek() {
+    const { view: v, world: w } = this, r = (p: { x: number; y: number }) => ({ x: Math.round(p.x), y: Math.round(p.y) });
+    return {
+      you: w.you, phase: w.phase, hour: w.hour, stranger: w.stranger, sated: w.sated, food: this.food, lesson: this.lesson, clock: w.clock, night: w.night, mouthfuls: w.mouthfuls, spilled: w.spilled, code: w.code,
+      spoon: r(this.hand), risk: this.spoon.risk, kingWaits: w.kingWaits,
+      dishes: w.dishes.map((food, i) => ({ food, ...r(v.dish(i, w.spin)) })),
+      faces: w.faces.map((f, i) => ({ seat: i, who: f.who, name: f.name, guest: f.guest, full: Math.round(f.full * 100) / 100, want: f.want, food: f.food, dozing: f.dozing, ...r(v.mouth(i, f.guest)) })),
+      people: w.faces.filter((f) => f.who === Who.PERSON).length,
+    };
+  }
+}
+
+/** A point on the line from the table's middle to a chair, in view space. */
+const toward = (slot: number, r: number): [number, number] => {
+  const a = (slot / 7) * Math.PI * 2;
+  return [Math.sin(a) * r, Math.cos(a) * r];
+};

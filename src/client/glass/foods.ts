@@ -204,8 +204,8 @@ export const FOOD_ART: Record<string, (g: Glazier) => void> = {
 
 /** The bowl end of a spoon, pointing right, with food resting at 0, 0. */
 export function drawBowl(g: Glazier) {
-  g.pane(shape([[-78, -4, 1], [-50, -8], [-36, -20], [-6, -31], [26, -25], [42, 0], [26, 25], [-6, 31], [-36, 20], [-50, 8], [-78, 4, 1]]), C.gold, 6, { self: 0.5, box: [-60, -31, 100, 62] });
-  g.pane(shape([[-30, 0], [-22, -14], [-2, -21], [20, -17], [31, 0], [20, 17], [-2, 21], [-22, 14]]), "#fff0b8", 3, { self: 0.5 });
+  g.pane(shape([[-88, -4, 1], [-60, -8], [-44, -24], [-8, -39], [28, -33], [50, 0], [28, 33], [-8, 39], [-44, 24], [-60, 8], [-88, 4, 1]]), C.gold, 6, { self: 0.55, box: [-60, -39, 110, 78] });
+  g.pane(shape([[-38, 0], [-28, -18], [-4, -28], [22, -23], [38, 0], [22, 23], [-4, 28], [-28, 18]]), "#fff3c4", 3, { self: 0.6 });
 }
 
 /** One length of spoon handle. White, so each chair can tint it. Tiles left to right. */
@@ -215,11 +215,21 @@ export function drawShaft(g: Glazier) {
   g.brush([[6, -2.4], [32, -3], [58, -2.4]], 1.4, 0.35);
 }
 
-/** A mitten of a hand wrapped round a spoon that points up. */
-export function drawFist(g: Glazier, skin: string, cuff: string) {
-  g.pane(shape([[-17, 12, 1], [17, 12, 1], [20, 32], [-20, 32]]), cuff, 4.4, { self: 0.2 });
-  g.pane(sym([[0, -16], [13, -15], [20, -4], [19, 10], [10, 16], [0, 17]]), skin, 4.4, { self: 0.2 });
-  for (const y of [-7, 0, 7]) g.brush([[-13, y], [0, y - 2], [13, y]], 2.2, 0.85);
+/** A mitten of a hand wrapped round a spoon that points up. White, tinted like the guest's skin. */
+export function drawFist(g: Glazier) {
+  g.pane(sym([[0, -17], [14, -16], [22, -4], [20, 11], [11, 18], [0, 19]]), C.white, 4.4, { self: 0.2 });
+  for (const y of [-8, 0, 8]) g.brush([[-14, y], [0, y - 2], [14, y]], 2.4, 0.85);
+}
+
+/** A sleeve 80 long, shoulder at 0, 0 and cuff on the right. White, tinted like the robe. */
+export function drawSleeve(g: Glazier) {
+  const p = shape([[-6, -11], [20, -17], [52, -23], [78, -22, 1], [80, 22, 1], [52, 21], [20, 15], [-6, 11]]);
+  g.glass(p, C.white, { vary: 0.5, box: [-6, -23, 86, 46] });
+  g.inside(p, () => {
+    g.brush([[10, 3], [36, 7], [66, 10]], 2.8, 0.6);
+    g.brush([[22, -7], [44, -9], [66, -9]], 2.4, 0.5);
+  });
+  g.lead(p, 4.4);
 }
 
 /** A soft pool of light, used for halos and flashes. */

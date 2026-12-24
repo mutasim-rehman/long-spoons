@@ -150,6 +150,28 @@ export class Glazier {
     this.wash(p, a);
   }
 
+  /** Letters cut from glass, or painted on it when `lead` is 0. */
+  letters(text: string, x: number, y: number, font: string, colour: string, lead: number, self = 0.9) {
+    this.both((k) => {
+      k.font = font;
+      k.textAlign = "center";
+      k.textBaseline = "alphabetic";
+      k.lineJoin = "round";
+      k.lineWidth = lead;
+    });
+    if (lead) {
+      this.c.strokeStyle = LEAD;
+      this.c.strokeText(text, x, y);
+      this.m.strokeStyle = "rgb(255,0,0)";
+      this.m.strokeText(text, x, y);
+    }
+    this.c.fillStyle = colour;
+    this.c.fillText(text, x, y);
+    if (!lead) return;
+    this.m.fillStyle = `rgb(0,${Math.round(self * 255)},128)`;
+    this.m.fillText(text, x, y);
+  }
+
   /** Fill a shape with irregular pieces, as a glazier fills a large background from offcuts. */
   shatter(p: Path2D, box: [number, number, number, number], size: number, colours: string[], w: number, jitter = 0.8) {
     const [x0, y0, bw, bh] = box;

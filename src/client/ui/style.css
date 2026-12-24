@@ -1,0 +1,69 @@
+@import "@fontsource-variable/grenze-gotisch/wght.css";
+@import "@fontsource/grenze/400.css";
+@import "@fontsource/grenze/600.css";
+
+:root {
+  --lead: #0c0a08;
+  --cream: #fff3d2;
+  --gold: #f7c948;
+  --night: #070a1c;
+  --display: "Grenze Gotisch Variable", "Grenze Gotisch", serif;
+  --text: "Grenze", Georgia, serif;
+  --edge: max(14px, env(safe-area-inset-top));
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--night); color: var(--cream); font-family: var(--text); overflow: hidden; overscroll-behavior: none; }
+body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+canvas#glass { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+canvas#glass.eating { cursor: none; }
+.plain { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 2rem; font-size: 1.3rem; }
+[hidden] { display: none !important; }
+
+/* News from the table. */
+#say { position: absolute; left: 0; right: 0; top: calc(var(--edge) + 8px); padding: 0 72px; text-align: center; pointer-events: none; text-shadow: 0 0 3px #000, 0 2px 10px #000, 0 0 26px rgb(0 0 10 / 0.9); opacity: 0; transform: translateY(-8px); transition: opacity 0.35s, transform 0.35s; }
+#say.on { opacity: 1; transform: none; }
+#say .news { font: 650 clamp(21px, 2.5vw, 34px) / 1.08 var(--display); letter-spacing: 0.01em; text-wrap: balance; }
+#say .hint { font: 600 clamp(16px, 1.5vw, 21px) / 1.2 var(--text); color: #ffe19a; margin-top: 3px; text-wrap: balance; }
+
+/* Pieces of glass you can press. */
+button, a.pane { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-decoration: none; }
+.pane {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; padding: 0.46em 1.25em 0.54em; border: 4px solid var(--lead); border-radius: 5px;
+  font: 700 clamp(24px, 3.2vmin, 32px) / 1 var(--display); color: #fff6dc; text-shadow: 0 1px 0 rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.35);
+  background: radial-gradient(120% 160% at 30% 0%, #f2503f 0%, #c01526 45%, #7d1030 100%);
+  box-shadow: 0 0 0 1.5px rgb(255 214 120 / 0.42), inset 0 0 0 1.5px rgb(255 220 180 / 0.28), inset 0 -10px 22px rgb(60 0 20 / 0.5), 0 6px 26px rgb(0 0 0 / 0.55);
+  transition: filter 0.18s, transform 0.18s, box-shadow 0.18s;
+}
+.pane:hover, .pane:focus-visible { filter: brightness(1.28) saturate(1.08); box-shadow: 0 0 0 1.5px rgb(255 225 150 / 0.8), inset 0 0 0 1.5px rgb(255 230 190 / 0.5), 0 0 34px rgb(255 120 60 / 0.55); }
+.pane:active { transform: translateY(1px) scale(0.985); }
+.pane.blue { background: radial-gradient(120% 160% at 30% 0%, #4a7be0 0%, #1c3fae 50%, #122a7a 100%); }
+.pane.small { font-size: clamp(18px, 2.4vmin, 22px); padding: 0.42em 0.95em 0.5em; border-width: 3px; }
+.pane:disabled { filter: grayscale(0.5) brightness(0.7); cursor: default; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* The front door. */
+#door { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; animation: rise 0.7s both; }
+#door .card { pointer-events: auto; position: absolute; left: 50%; top: var(--card, 58%); transform: translate(-50%, -50%); width: min(92vw, 480px); text-align: center; padding: 18px 20px 16px; border-radius: 10px; background: radial-gradient(120% 130% at 50% 0%, rgb(16 22 56 / 0.86), rgb(5 7 20 / 0.92)); border: 4px solid var(--lead); box-shadow: 0 0 0 1.5px rgb(247 201 72 / 0.4), inset 0 0 0 1px rgb(247 201 72 / 0.2), 0 16px 60px rgb(0 0 0 / 0.6); }
+#door .rule { font: 600 clamp(18px, 2.6vmin, 23px) / 1.25 var(--text); text-wrap: balance; margin-bottom: 10px; }
+#door .me { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; font-size: clamp(18px, 2.5vmin, 22px); margin-bottom: 14px; color: #e8dcc0; }
+#door input { font: 600 1.08em var(--text); color: #fff; width: 7.6em; text-align: center; background: rgb(0 0 0 / 0.35); border: 0; border-bottom: 2px solid var(--gold); padding: 3px 4px 4px; border-radius: 4px 4px 0 0; user-select: text; -webkit-user-select: text; }
+#door .pick { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; color: #fff; }
+#door .pick b { min-width: 5.4em; }
+#door .pick button { width: 40px; height: 40px; font: 700 26px/1 var(--text); color: var(--gold); border-radius: 50%; }
+#door .pick button:hover { background: rgb(247 201 72 / 0.16); }
+#door .go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; }
+#door .crowd { margin-top: 12px; font-size: 16px; color: #c3bca4; min-height: 1.3em; }
+#door .crowd a { color: var(--gold); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* Small tools in the corner. */
+#tools { position: absolute; right: max(10px, env(safe-area-inset-right)); top: calc(var(--edge) - 2px); display: flex; flex-direction: column; gap: 8px; }
+#tools button { width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--lead); background: radial-gradient(circle at 35% 25%, #35509e, #10204f 75%); box-shadow: 0 0 0 1.2px rgb(247 201 72 / 0.42); display: grid; place-items: center; opacity: 0.86; transition: opacity 0.2s, filter 0.2s; }
+#tools button:hover { opacity: 1; filter: brightness(1.35); }
+#tools svg { width: 22px; height: 22px; fill: none; stroke: var(--cream); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+#note { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); background: rgb(5 7 20 / 0.92); border: 3px solid var(--lead); box-shadow: 0 0 0 1.5px rgb(247 201 72 / 0.45); border-radius: 8px; padding: 9px 18px 11px; font: 600 18px/1.25 var(--text); text-align: center; pointer-events: none; animation: rise 0.25s both; max-width: 88vw; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
