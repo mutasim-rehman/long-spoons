@@ -267,8 +267,9 @@ export class Supper {
   }
 
   private scoop(dt: number) {
-    const i = this.nearDish(0.2), empty = this.food === NONE;
-    if (i < 0 || this.spoon.speed > (empty ? 1.5 : 0.5) || (!empty && this.world.dishes[i] === this.food)) {
+    const i = this.nearDish(0.2), empty = this.food === NONE, sent = this.errand && "dish" in this.errand ? this.errand.dish : i;
+    // A spoon that was sent to one plate takes nothing from the others on its way.
+    if (i < 0 || i !== sent || this.spoon.speed > (empty ? 1.5 : 0.5) || (!empty && this.world.dishes[i] === this.food)) {
       this.scoopFor = 0;
       return;
     }
