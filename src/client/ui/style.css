@@ -92,6 +92,8 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
   #door .shelf { margin-top: 6px; }
   #door .shelf button { width: 27px; height: 27px; }
   #door .crowd { margin-top: 5px; font-size: 14px; }
+  /* One line has to do. That people are here matters more. */
+  #door .crowd .now + .see { display: none; }
 }
 /* What a keyboard leaves of a page: the name you are typing comes first. */
 @media (max-height: 225px) { #door .card { top: 2px; transform: translate(-50%, 0); } }

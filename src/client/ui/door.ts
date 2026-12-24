@@ -68,7 +68,8 @@ export class Door {
   /** How many people are eating now, and how many nights have ended. */
   tell(eating: number, windows: number) {
     const link = h("a", { href: "/hall", onclick: (e: Event) => { e.preventDefault(); this.o.hall(); } }, windows > 1 ? `the hall of ${windows.toLocaleString()} windows` : "the hall of windows");
-    this.crowd.replaceChildren(eating > 1 ? `${eating} people are at supper. ` : eating ? "Somebody is at supper. " : "", "See ", link, ".");
+    const now = eating > 1 ? `${eating} people are at supper. ` : eating ? "Somebody is at supper. " : "";
+    this.crowd.replaceChildren(...(now ? [h("span", { class: "now" }, now)] : []), h("span", { class: "see" }, "See ", link, "."));
   }
   close() {
     this.el.remove();

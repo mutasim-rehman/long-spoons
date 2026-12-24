@@ -28,6 +28,8 @@ const measure = async (size: [number, number], n: number) => {
   await r.open(browser, new URL("/?rehearse=window&seed=11", home).href);
   // Somebody who has been here before has a row of friends on the door as well.
   await r.page.evaluate(() => localStorage.setItem("fed", JSON.stringify({ moon: 2, wolf: 1, sun: 3 })));
+  // And on a good evening the last line is long.
+  await r.page.route("**/api/door", (q) => q.fulfill({ json: { eating: 128, windows: 12345 } }));
   await r.page.reload();
   await r.page.waitForSelector("#door .pane");
   await wait(700);
