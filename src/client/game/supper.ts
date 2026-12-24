@@ -43,7 +43,8 @@ export class Supper {
   private link: Link | null = null;
   private readonly hand: Hand = { x: 0, y: 0, food: NONE, qx: 0, qy: 0, strain: 0 };
 
-  private pointer = { x: 0, y: 0, x0: 0, y0: 0, at: 0, down: false, drag: false, touch: false, seen: false, lift: 0 };
+  /** `fetch`: until when a finger on your own face is excused, because it has just taken something from the nearest plate. */
+  private pointer = { x: 0, y: 0, x0: 0, y0: 0, at: 0, down: false, drag: false, touch: false, seen: false, lift: 0, fetch: 0 };
   private keys = new Set<string>();
   private keyAim = { x: 0, y: 0, on: false };
   /** After a tap: what the spoon is walking to. */
@@ -187,7 +188,12 @@ export class Supper {
 
     // The whole game: you can never quite reach your own mouth.
     const wall = L.pane * 1.46, dx = tx - home.x, dy = ty - home.y, d = Math.hypot(dx, dy);
-    trying = this.food !== NONE && (this.selfTry > 0 || Math.hypot(tx - mine.x, ty - mine.y) < L.pane * 0.95) && (p.down || !p.touch || this.selfTry > 0);
+    const own = (x: number, y: number, r: number) => Math.hypot(x - mine.x, y - mine.y) < L.pane * r;
+    // Under a finger the spoon floats a little higher, so that you can see it. On a phone that alone would keep it from
+    // your mouth, and nobody would ever tell you why. So a finger resting on your own face counts as trying, too.
+    const face = p.touch && p.drag && own(p.x, p.y, 0.85);
+    if (!face) p.fetch = 0;
+    trying = this.food !== NONE && (this.selfTry > 0 || ((p.down || !p.touch || this.keyAim.on) && (own(tx, ty, 0.95) || (face && (p.fetch < this.now || d < wall)))));
     if (d < wall) {
       const a = clamp(Math.atan2(dx, -dy), -1.75, 1.75);
       tx = home.x + Math.sin(a) * wall;
@@ -275,6 +281,7 @@ export class Supper {
     this.saidNo = -1;
     this.view.nudge(i);
     this.sound.scoop(this.food);
+    this.pointer.fetch = this.lesson < 3 ? this.now + 1.5 : Infinity;
     if (this.lesson === 0) this.teach(1);
   }
 
@@ -348,7 +355,7 @@ export class Supper {
 
   pointerDown(x: number, y: number, touch: boolean) {
     this.keyAim.on = false;
-    Object.assign(this.pointer, { x, y, x0: x, y0: y, at: this.now, down: true, drag: false, touch, seen: true, lift: 0 });
+    Object.assign(this.pointer, { x, y, x0: x, y0: y, at: this.now, down: true, drag: false, touch, seen: true, lift: 0, fetch: 0 });
   }
   pointerMove(x: number, y: number, touch: boolean) {
     const p = this.pointer;
