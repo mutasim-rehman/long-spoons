@@ -1,6 +1,7 @@
 /**
  * Real connections, no browsers. A few made-up people sit down, move their spoons, feed each other by the rules,
- * and check that the server passes all of it on. Needs hardly any memory, so it can run anywhere.
+ * drink a toast, and check that the server passes all of it on. Over a whole night they also give the mouse a chair.
+ * Needs hardly any memory, so it can run anywhere.
  * Usage: tsx scripts/guests.ts [url] [people] [seconds, or "night" for one whole night and the start of the next]
  */
 import { World } from "../src/client/game/world.ts";
@@ -18,7 +19,9 @@ class Guest {
   x = 0; y = 0; food = NONE;
   /** Where my spoon has just been, to compare with where others see it. */
   trail: { x: number; y: number }[] = [];
-  sent = ""; record: NightRecord | null = null; nights = 0; people = 0; fed = 0;
+  sent = ""; record: NightRecord | null = null; nights = 0; people = 0; fed = 0; toasts = 0; invited = -2; treats = 0;
+  /** Told where to hold the spoon, instead of playing. */
+  orders: (() => { x: number; y: number }) | null = null;
   private ws!: WebSocket;
   private from = { x: 0, y: 0 }; private began = 0; private takes = 1; private goal: { dish: number } | { seat: number } | null = null;
   constructor(readonly name: string, private readonly pace: number) {}
@@ -42,8 +45,11 @@ class Guest {
         else if (m.t === "bye" || m.t === "full") this.sent = m.t === "bye" ? m.why : m.t;
         else if (m.t === "window") this.record = m.record;
         else if (m.t === "begin") this.nights++;
+        else if (m.t === "cheers") this.toasts++;
+        else if (m.t === "invited") this.invited = m.hour;
         else if (m.t === "fed" && m.from === this.world.you) {
           this.fed++;
+          if (m.to === STRANGER && this.world.stranger === "mouse") this.treats++;
           if (m.to !== STRANGER && this.world.faces[m.to].who === Who.PERSON) this.people++;
         }
       };
@@ -57,27 +63,36 @@ class Guest {
     const w = this.world;
     w.step(clock(), dt);
     if (w.phase !== "supper" || w.you < 0) return;
+    if (this.orders) {
+      Object.assign(this, this.orders(), { goal: null, food: NONE });
+      return this.show();
+    }
     this.goal ??= this.choose();
     if (this.goal) {
-      const to = "dish" in this.goal ? dishAt(this.goal.dish, w.spin) : mouthOf(this.goal.seat), k = Math.min(1, (clock() - this.began) / this.takes), e = k * k * (3 - 2 * k);
+      // The Mouse only eats what falls, so his is dropped on the cloth in front of him.
+      const drop = "seat" in this.goal && this.goal.seat === STRANGER && w.mouseWaits, m = mouthOf("seat" in this.goal ? this.goal.seat : 0);
+      const to = "dish" in this.goal ? dishAt(this.goal.dish, w.spin) : drop ? { x: m.x * 0.6, y: m.y * 0.6 } : m, k = Math.min(1, (clock() - this.began) / this.takes), e = k * k * (3 - 2 * k);
       this.x = this.from.x + (to.x - this.from.x) * e;
       this.y = this.from.y + (to.y - this.from.y) * e;
       if (k >= 1 && clock() - this.began > this.takes + 0.12) {
         if ("dish" in this.goal) this.food = w.dishes[this.goal.dish];
         else {
-          this.act({ t: "feed", to: this.goal.seat, food: this.food, wiggle: true });
+          this.act(drop ? { t: "spill", food: this.food, x: this.x, y: this.y } : { t: "feed", to: this.goal.seat, food: this.food, wiggle: true });
           this.food = NONE;
         }
         this.goal = null;
       }
     }
+    this.show();
+  }
+  private show() {
     this.trail.push({ x: this.x, y: this.y });
     if (this.trail.length > 9) this.trail.shift();
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(encodeMove(this.x, this.y, this.food));
   }
   private choose() {
     const w = this.world, need = (i: number) => w.faces[i].full + (w.faces[i].want === this.food ? -0.3 : 0) + (i === STRANGER ? -0.15 : 0) + (w.kingWaits && i === STRANGER ? -9 : 0) + Math.random() * 0.12;
-    const who = [...Array(SEATS).keys()].filter((i) => i !== w.you && w.faces[i].who && !w.refusal(i, this.food === NONE ? w.faces[i].want : this.food, true)).sort((a, b) => need(a) - need(b))[0];
+    const who = [...Array(SEATS).keys()].filter((i) => i !== w.you && w.faces[i].who && (!w.refusal(i, this.food === NONE ? w.faces[i].want : this.food, true) || (i === STRANGER && w.mouseWaits))).sort((a, b) => need(a) - need(b))[0];
     this.from = { x: this.x, y: this.y };
     this.began = clock();
     this.takes = (0.55 + Math.random() * 0.5) * this.pace;
@@ -106,6 +121,13 @@ const watch = setInterval(() => {
   const w = guests[0].world, now = `${w.hour} ${w.stranger ?? "nobody"}`;
   if (whole && now !== hour && w.phase === "supper") console.log(`${clock().toFixed(0).padStart(4)} s      hour ${(hour = now)}, ${w.mouthfuls} mouthfuls`);
 }, 500);
+if (n > 1) {
+  // Three seconds in, the first two stop to clink spoons. One holds still, the other taps.
+  const [a, b] = guests, at = 3;
+  setTimeout(() => { b.orders = () => ({ x: 0.12, y: 0.1 }); a.orders = () => ({ x: 0.1 - 0.5 * (0.5 - 0.5 * Math.cos((clock() - at) * 14)), y: 0.1 }); }, at * 1000);
+  setTimeout(() => { a.orders = b.orders = null; check(guests.every((g) => g.toasts > 0), `two taps are a toast, and everybody hears it (${guests.map((g) => g.toasts)})`); }, (at + 3) * 1000);
+}
+if (whole) setTimeout(() => guests[0].act({ t: "invite" }), 9000);
 const done = () => (whole ? guests.every((g) => g.record) : false) || guests.some((g) => g.sent);
 while (!done() && clock() < seconds) await wait(0.25);
 
@@ -119,6 +141,8 @@ if (whole) {
   check(!!r && guests.every((g) => g.record?.id === r.id), `everyone gets the same window (${r?.id})`);
   if (r) {
     console.log(`            ${r.mouthfuls} mouthfuls, ${r.spilled} dropped, ${r.strangers.map((s) => `${s.id} ${Math.round(s.fed * 100)}%`).join(", ")}`);
+    check(guests.every((g) => g.invited === 2) && r.strangers[1].id === "mouse", `the mouse was given a chair, and came (${r.strangers.map((s) => s.id)})`);
+    check(guests.every((g) => g.treats > 0) && r.strangers[1].fed > 0.5, `everybody spilled something for him (${guests.map((g) => g.treats)}), and he left ${Math.round(r.strangers[1].fed * 100)}% full`);
     check(guests.every((g) => r.gave[g.world.you].reduce((a, b) => a + b, 0) > 8), `the record knows what each of them gave (${guests.map((g) => r.gave[g.world.you].reduce((a, b) => a + b, 0))})`);
     const kept = await fetch(new URL(`/api/window/${r.id}`, real)), hall = (await (await fetch(new URL("/api/hall?n=12", real))).json()) as NightRecord[];
     check(kept.ok && hall.some((w) => w.id === r.id), "the window is kept, and hangs in the hall");

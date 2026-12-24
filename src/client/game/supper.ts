@@ -291,7 +291,8 @@ export class Supper {
     const f = w.faces[at], waved = this.view.actors[w.you].wiggle.see(hand.x / view.L.unit, hand.y / view.L.unit, this.now), why = w.refusal(at, this.food, waved);
     if (why) {
       this.dwell = 0;
-      if (this.saidNo === at || near > 0.85) return;
+      // No need to tell somebody to drop it if they are on their way to do so.
+      if (this.saidNo === at || near > 0.85 || (this.errand && f.guest === "mouse")) return;
       this.saidNo = at;
       const line = why === "shut" && f.guest === "baby" ? "Wiggle it!" : why === "shut" && f.guest === "mouse" ? "Drop it!" : NO[why];
       if (!line) return;
