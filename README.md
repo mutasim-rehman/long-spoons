@@ -56,7 +56,7 @@ what happened. You can keep the picture, and every window hangs in
 
 ![A finished window, with the mouse's account of the night](docs/img/window.jpg)
 
-## Three decisions that shaped it
+## Four decisions that shaped it
 
 1. **One rule, learned by failing.** The game never explains itself up front. It lets you try
    to feed yourself, and miss. Test robots new to the game finish the lesson in about
@@ -66,6 +66,8 @@ what happened. You can keep the picture, and every window hangs in
    fall silent.
 3. **It is never empty.** A new game has no players. Here one person gets a full table, and
    strangers join in the middle without anybody waiting in a lobby.
+4. **There is no chat.** You can beg, send a heart and clink spoons. That is enough to make a
+   friend, and nobody can say anything unkind.
 
 ## How it is built
 
@@ -74,16 +76,16 @@ engine and no other libraries. There are no picture or sound files in the game. 
 every pane of glass and plays every note.
 
 ```mermaid
-flowchart LR
-  you["Your browser<br>draws, plays sound,<br>moves your spoon"]
-  site["Site<br>long-spoons.pages.dev<br>Cloudflare Pages"]
-  door["Door<br>finds you a table<br>with a free chair"]
-  table["Table (one per supper)<br>runs the rules<br>12 times a second"]
-  hall["Hall<br>keeps finished windows"]
-  you -- "page, and all calls to /api" --> site
-  site --> door
-  site -- "one live connection" --> table
-  table -- "how many people are here" --> door
+flowchart TB
+  you["<b>Your browser</b><br>draws, plays the sound and moves your spoon"]
+  site["<b>Site</b>, long-spoons.pages.dev<br>sends you the page and passes calls on"]
+  door["<b>Door</b><br>finds you a table with a free chair"]
+  table["<b>Table</b>, one for each supper<br>runs the rules, 12 times a second"]
+  hall["<b>Hall</b><br>keeps the finished windows"]
+  you <--> site
+  site -- "who has room?" --> door
+  site <-- "one live connection" --> table
+  table -- "how many are here" --> door
   table -- "the night is over" --> hall
 ```
 
