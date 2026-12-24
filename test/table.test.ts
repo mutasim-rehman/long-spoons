@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest";
+import { epithets } from "../src/shared/epithets.ts";
+import { FOODS, NONE } from "../src/shared/foods.ts";
+import { rng } from "../src/shared/math.ts";
+import { type Msg, Who } from "../src/shared/protocol.ts";
+import { mouthOf, SEATS, STRANGER, Table } from "../src/shared/table.ts";
+
+const run = (t: Table, seconds: number, each?: (log: Msg[]) => void) => {
+  const log: Msg[] = [];
+  for (let i = 0; i < seconds * 12; i++) {
+    t.step(1 / 12);
+    const got = t.out.splice(0);
+    log.push(...got);
+    each?.(got);
+    for (const s of t.seats) s.idle = 0;
+  }
+  return log;
+};
+const seated = (seed = 5, fresh = false) => {
+  const t = new Table(seed, () => 1234);
+  const me = t.sit("me", "Sam", "", "cat", fresh);
+  t.out.length = 0;
+  return { t, me };
+};
+
+describe("the one rule", () => {
+  it("never lets anyone feed themselves", () => {
+    const { t, me } = seated();
+    const before = t.seats[me].full;
+    t.feed(me, me, t.seats[me].want, true);
+    expect(t.seats[me].full).toBe(before);
+    expect(t.mouthfuls).toBe(0);
+  });
+
+  it("fills a guest most when they get what they asked for", () => {
+    const { t, me } = seated();
+    const to = (me + 2) % STRANGER, other = (me + 3) % STRANGER;
+    for (const i of [to, other]) t.seats[i].full = 0.2;
+    t.feed(me, to, t.seats[to].want, true);
+    t.step(0.5);
+    const wrong = t.dishes.find((d) => d !== t.seats[other].want)!;
+    t.feed(me, other, wrong, true);
+    expect(t.seats[to].full).toBeGreaterThan(t.seats[other].full + 0.1);
+    expect(t.seats[me].wrong).toBe(1);
+  });
+
+  it("turns away food from someone who is stuffed", () => {
+    const { t, me } = seated();
+    const to = (me + 1) % STRANGER;
+    t.seats[to].full = 1;
+    t.feed(me, to, t.seats[to].want, true);
+    expect(t.out.at(-1)).toMatchObject({ t: "refuse", why: "stuffed" });
+    expect(t.mouthfuls).toBe(0);
+  });
+});
+
+describe("a night", () => {
+  it("runs dusk to dawn, ends with a window, then starts again", () => {
+    const { t } = seated(11);
+    const log = run(t, 290);
+    expect(log.filter((m) => m.t === "hour").map((m) => m.t === "hour" && m.n)).toEqual(expect.arrayContaining([1, 2, 3, 4]));
+    const w = log.find((m) => m.t === "window");
+    expect(w).toBeTruthy();
+    if (w?.t !== "window") return;
+    expect(w.record.strangers.map((s) => s.id).at(0)).toBe("moon");
+    expect(w.record.strangers.map((s) => s.id).at(-1)).toBe("sun");
+    expect(w.record.strangers).toHaveLength(4);
+    expect(w.record.gave.flat().reduce((a, b) => a + b, 0)).toBe(w.record.mouthfuls);
+    expect(new Set(w.record.seats.map((s) => s.epithet)).size).toBe(STRANGER);
+    expect(log.some((m) => m.t === "begin")).toBe(true);
+  });
+
+  it("keeps every number sane for a whole night with every stranger", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { t } = seated(seed);
+      const odd = new Set<string>();
+      run(t, 215, () => {
+        for (const s of t.seats) {
+          if (!(s.full >= 0 && s.full <= 1)) odd.add(`fullness ${s.full}`);
+          if (!Number.isFinite(s.x + s.y)) odd.add("lost a spoon");
+          if (s.want !== NONE && s.want >= FOODS.length) odd.add(`wants ${s.want}`);
+        }
+      });
+      expect([...odd]).toEqual([]);
+    }
+  });
+
+  it("only craves food that is on the table", () => {
+    const { t } = seated(3);
+    let missing = 0;
+    run(t, 200, () => {
+      if (t.phase !== "supper") return;
+      for (let i = 0; i < STRANGER; i++) if (!t.dishes.includes(t.seats[i].want)) missing++;
+    });
+    expect(missing).toBe(0);
+  });
+
+  it("goes quiet when the last person leaves", () => {
+    const { t } = seated();
+    run(t, 5);
+    t.leave("me");
+    expect(t.phase).toBe("idle");
+    const clock = t.clock;
+    run(t, 5);
+    expect(t.out).toHaveLength(0);
+    expect(t.clock).toBeGreaterThan(clock);
+  });
+});
+
+describe("chairs", () => {
+  it("seats six people, never in the stranger's chair, and turns away a seventh", () => {
+    const t = new Table(2);
+    const got = Array.from({ length: 6 }, (_, i) => t.sit(`p${i}`, `P${i}`, "", "cat", false));
+    expect(new Set(got).size).toBe(6);
+    expect(got).not.toContain(STRANGER);
+    expect(t.sit("p6", "Late", "", "cat", false)).toBe(-1);
+    t.leave("p2");
+    expect(t.seats[got[2]].who).toBe(Who.VILLAGER);
+    expect(t.sit("p6", "Late", "", "cat", false)).toBe(got[2]);
+  });
+
+  it("gives you the same chair if you sit twice", () => {
+    const { t, me } = seated();
+    expect(t.sit("me", "Sam", "", "cat", false)).toBe(me);
+    expect(t.people).toBe(1);
+  });
+
+  it("repays a newcomer's first kindness within seconds", () => {
+    let repaid = 0;
+    for (let seed = 0; seed < 40; seed++) {
+      const { t, me } = seated(seed, true);
+      run(t, 4);
+      t.seats[me].got.fill(0);
+      const to = (me + 2) % STRANGER;
+      t.seats[to].full = 0.3;
+      t.feed(me, to, t.seats[to].want, true);
+      const log = run(t, 6);
+      if (log.some((m) => m.t === "fed" && m.to === me && m.from === to)) repaid++;
+    }
+    expect(repaid).toBe(40);
+  });
+});
+
+describe("strangers", () => {
+  const until = (who: string) => {
+    for (let seed = 1; seed < 80; seed++) {
+      const { t, me } = seated(seed);
+      if (!t.hours.some((h) => h.stranger === who)) continue;
+      for (const s of t.seats) if (s.brain) s.brain.wait = 1e9;
+      for (let i = 0; i < 230 * 12 && t.stranger !== who; i++) {
+        t.step(1 / 12);
+        for (const s of t.seats) if (s.brain) Object.assign(s.brain, { state: "rest", wait: 1e9 });
+      }
+      if (t.stranger === who) {
+        t.out.length = 0;
+        return { t, me };
+      }
+    }
+    throw new Error("never came");
+  };
+
+  it("the ghost needs two spoons together", () => {
+    const { t, me } = until("ghost");
+    t.feed(me, STRANGER, 0, true);
+    expect(t.seats[STRANGER].full).toBe(0);
+    run(t, 3);
+    expect(t.seats[STRANGER].full).toBe(0);
+    t.feed(me, STRANGER, 0, true);
+    t.step(0.3);
+    t.feed((me + 1) % STRANGER, STRANGER, 1, true);
+    expect(t.seats[STRANGER].full).toBeGreaterThan(0);
+  });
+
+  it("nobody eats before the King", () => {
+    const { t, me } = until("king");
+    const to = (me + 1) % STRANGER;
+    t.seats[to].full = 0.2;
+    t.feed(me, to, t.seats[to].want, true);
+    expect(t.out.at(-1)).toMatchObject({ t: "refuse", why: "king" });
+    t.step(0.3);
+    t.feed(me, STRANGER, t.seats[STRANGER].want, true);
+    t.step(0.3);
+    t.feed(me, to, t.seats[to].want, true);
+    expect(t.out.at(-1)).toMatchObject({ t: "fed", to });
+  });
+
+  it("the baby only opens for a wiggled spoon", () => {
+    const { t, me } = until("baby");
+    t.feed(me, STRANGER, 0, false);
+    expect(t.out.at(-1)).toMatchObject({ t: "refuse", why: "shut" });
+    t.step(0.3);
+    t.feed(me, STRANGER, 0, true);
+    expect(t.seats[STRANGER].full).toBeGreaterThan(0);
+  });
+});
+
+describe("names earned", () => {
+  const plain = () => ({ gave: Array(SEATS).fill(2), got: Array(SEATS).fill(2), wrong: 1, spilled: 1, thanked: 0, starved: 5 });
+  it("are never shared at one table", () => {
+    for (let i = 0; i < 40; i++) expect(new Set(epithets(Array.from({ length: 6 }, plain), rng(i))).size).toBe(6);
+  });
+  it("notice someone who fed no one, and someone who drops everything", () => {
+    const all = Array.from({ length: 6 }, plain);
+    all[2].gave = Array(SEATS).fill(0);
+    all[4].spilled = 12;
+    const names = epithets(all, rng(4));
+    expect(["Who Fed No One", "the Observer", "the Decorative"]).toContain(names[2]);
+    expect(["the Spiller", "the Catastrophe", "Friend of Mice"]).toContain(names[4]);
+  });
+});
+
+it("puts mouths outside the rim", () => {
+  for (let i = 0; i < SEATS; i++) expect(Math.hypot(mouthOf(i).x, mouthOf(i).y)).toBeCloseTo(1.5);
+});
