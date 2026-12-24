@@ -1,4 +1,4 @@
-import { note } from "./dom.ts";
+import { h, note } from "./dom.ts";
 
 const touch = () => matchMedia("(pointer: coarse)").matches;
 
@@ -7,7 +7,18 @@ async function copy(text: string): Promise<boolean> {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    return false;
+    // Browsers inside other apps often forbid that. The old way still works in most of them.
+    const box = h("textarea", { value: text, readOnly: true, style: "position: fixed; opacity: 0" });
+    document.body.append(box);
+    box.select();
+    box.setSelectionRange(0, text.length);
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      box.remove();
+    }
   }
 }
 
@@ -20,7 +31,8 @@ export async function shareLink(url: string, text: string, done: string) {
       if ((e as Error).name === "AbortError") return;
     }
   }
-  note((await copy(url)) ? done : url, 4);
+  if (await copy(url)) note(done, 4);
+  else prompt("Copy this link:", url);
 }
 
 export async function sharePicture(blob: Blob, name: string, url: string | null, text: string) {

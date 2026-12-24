@@ -27,8 +27,12 @@ export class Door {
       value: me.name, maxLength: NAME, "aria-label": "Your name", autocomplete: "off", spellcheck: false, enterKeyHint: "go",
       oninput: () => { me.name = field.value.trim() || "Nobody"; o.change(me); },
       onfocus: () => field.select(),
-      onkeydown: (e: KeyboardEvent) => { if (e.key === "Enter") this.go(false); },
+      // In Japanese, Chinese and Korean, Enter first confirms a word. Safari says so only by the number 229.
+      onkeydown: (e: KeyboardEvent) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) this.go(false); },
+      // An iPhone can leave the page shifted when its keyboard goes away.
+      onblur: () => scrollTo(0, 0),
     });
+    field.setAttribute("autocorrect", "off");
     const turn = (d: number) => {
       me.guest = GUEST_IDS[(GUEST_IDS.indexOf(me.guest) + d + GUEST_IDS.length) % GUEST_IDS.length];
       this.label();

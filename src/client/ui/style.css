@@ -12,8 +12,12 @@
   --edge: max(14px, env(safe-area-inset-top));
 }
 * { box-sizing: border-box; margin: 0; }
+/* An iPhone would make the words larger when it is turned on its side. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { height: 100%; background: var(--night); color: var(--cream); font-family: var(--text); overflow: hidden; overscroll-behavior: none; }
 body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* Two quick taps on a button are two taps, not a wish to zoom in. */
+body, button, a, input { touch-action: manipulation; }
 canvas#glass { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 canvas#glass.eating { cursor: none; }
 /* The browser took the picture away. Better nothing than a broken-image sign. */
