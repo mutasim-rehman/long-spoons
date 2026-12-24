@@ -422,6 +422,8 @@ class App {
     canvas.addEventListener("pointerup", lift);
     canvas.addEventListener("pointercancel", lift);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    // Tap, then press again and drag: an iPhone takes that for a wish to see things larger, and brings up its magnifying glass.
+    canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
     addEventListener("keydown", (e) => {
       this.sound.wake();
       if (e.target instanceof HTMLInputElement || e.repeat || e.metaKey || e.ctrlKey || this.story) return;
