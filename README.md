@@ -61,7 +61,7 @@ what happened. You can keep the picture, and every window hangs in
 
 1. **One rule, learned by failing.** The game never explains itself up front. It lets you try
    to feed yourself, and miss. Test robots new to the game finish the lesson in about
-   16 seconds, by mouse, finger or keyboard.
+   15 seconds, by mouse, finger or keyboard.
 2. **The picture is the score.** You can see who needs help from across the room, without
    reading anything. The sound does the same job. Fed guests hum in harmony, and hungry ones
    fall silent.
@@ -72,8 +72,8 @@ what happened. You can keep the picture, and every window hangs in
 
 ## How it is built
 
-TypeScript throughout. The page weighs about 80 kB of code plus the fonts, and uses no game
-engine and no other libraries. There are no picture or sound files in the game. Code draws
+TypeScript throughout. The page weighs about 80 kB of code, compressed, plus the fonts. It uses no
+game engine and no other libraries. There are no picture or sound files in the game. Code draws
 every pane of glass and plays every note.
 
 ```mermaid
@@ -154,9 +154,10 @@ npx tsx scripts/stage.ts --server "party" "comings"
 | `party` | Three browsers at one table all see the same supper. |
 | `hands` | Six kinds of newcomer get through the lesson: with a mouse, with a keyboard, and with a finger that taps, steers the spoon, drags the food itself or holds the phone sideways. |
 | `fingers` | Somebody who only watches their own finger can please all nine visitors. |
-| `door` | Quick taps, names in other alphabets, and sending the link from inside another app. |
+| `door` | Quick taps, names in other alphabets, typing with the phone on its side, and sending the link from inside another app. |
 | `turn` | Turning the phone in the middle of supper leaves the food on the spoon, and the spoon at its place. |
-| `edges` | No button and no line of words is cut off, on any page, on seven sizes of phone. |
+| `edges` | No button and no line of words is cut off, on any page, on nine sizes of phone, minus the browser's own bars. |
+| `nets` | Offices, hotels and schools that block live connections: everybody still eats, and is told the truth. |
 | `comings` | Friends' links, dropped lines, tunnels, full tables and people who fall asleep. |
 | `blackout` | The game survives when a phone takes its picture away. |
 | `pace` | How smoothly it runs, on a good graphics card, a weak one or none. |
@@ -171,8 +172,8 @@ npx tsx scripts/stage.ts --server "party" "comings"
   After that, people eat with villagers until midnight UTC. Nobody gets a bill.
 - **Updates.** Putting a new version live restarts every table that is in use.
 - **Sound.** I measured every note, but no person has checked how it sounds yet.
-- **Devices.** The game has been tested on one Windows laptop, slowed down on purpose, and in
-  the engines behind Safari and Firefox. It has not been tested on a real old phone.
+- **Devices.** All tests ran on one Windows laptop, slowed down on purpose, and in the engines
+  behind Safari and Firefox. Nobody has tried it on a real phone yet.
 - **The hall.** The first few windows were made by my test robots, who are called Ada, Bo and
   Cy.
 - **Names.** The game keeps the name you type with your finished window, where anybody can see
@@ -196,6 +197,7 @@ The commits are the full record. The journal is the short version:
 | [09. Noticing each other](docs/journal/09-noticing-each-other.md) | Hellos, toasts and an invitation |
 | [10. Things that break at night](docs/journal/10-things-that-break-at-night.md) | Eight ways it could fail, and a mouse who forgot |
 | [11. Watching the finger](docs/journal/11-watching-the-finger.md) | What people do that my robots never did |
+| [12. What the tests left out](docs/journal/12-what-the-tests-left-out.md) | Networks, keyboards, and a phone on its side |
 
 ## Credits
 
