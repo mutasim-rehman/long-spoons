@@ -56,6 +56,13 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
 #door .pick button { width: 40px; height: 40px; font: 700 26px/1 var(--text); color: var(--gold); border-radius: 50%; }
 #door .pick button:hover { background: rgb(247 201 72 / 0.16); }
 #door .go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; }
+/* Everybody you have fed. The rest are still out there in the dark. */
+#door .shelf { display: flex; justify-content: center; gap: 1px; margin: 12px -8px -4px; }
+#door .shelf button { width: 38px; height: 38px; padding: 0; border-radius: 50%; flex: 0 1 auto; transition: transform 0.18s, filter 0.18s; }
+#door .shelf canvas { display: block; width: 100%; height: auto; }
+#door .shelf .dark { filter: brightness(0.2) saturate(0.4) contrast(0.9); }
+#door .shelf button:hover { transform: scale(1.25); }
+#door .shelf .dark:hover { filter: brightness(0.34) saturate(0.5); }
 #door .crowd { margin-top: 12px; font-size: 16px; color: #c3bca4; min-height: 1.3em; }
 #door .crowd a { color: var(--gold); }
 /* A phone held sideways: the title stands on the left, the card on the right. */
@@ -63,6 +70,16 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
   #door .card { left: 72%; top: 50%; width: min(47vw, 430px); padding: 12px 14px 11px; }
   #door .me { margin-bottom: 10px; }
   #door .crowd { margin-top: 8px; }
+  #door .shelf { margin-top: 8px; }
+}
+/* A small phone held upright: everything a little closer together, so the title stays clear. */
+@media (max-height: 700px) and (max-width: 620px) {
+  #door .card { padding: 11px 12px 10px; }
+  #door .rule { margin-bottom: 3px; }
+  #door .me { margin-bottom: 7px; }
+  #door .go { gap: 7px; }
+  #door .shelf { margin-top: 7px; }
+  #door .crowd { margin-top: 6px; }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 

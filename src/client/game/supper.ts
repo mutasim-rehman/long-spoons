@@ -23,6 +23,8 @@ export interface Events {
   /** Somebody sent a heart while the window was up. */
   thanks(from: number, to: number): void;
   bye(why: "asleep" | "old" | "full"): void;
+  /** You helped to fill a visitor up. Returns how many different ones that makes, or 0 if this one is an old friend. */
+  friend(id: StrangerId): number;
 }
 
 const NO: Partial<Record<Refusal, string>> = { stuffed: "Full!", king: "King first!", wrong: "Not that." };
@@ -56,6 +58,8 @@ export class Supper {
   lesson = 4;
   private lessonAt = 0;
   private lastFeeder = -1;
+  /** You have given this visitor something. */
+  private helped = false;
 
   constructor(readonly view: View, private readonly sound: Sound, private readonly words: Says, private readonly on: Events) {
     this.fx = new Effects(view);
@@ -452,6 +456,7 @@ export class Supper {
         this.on.window(m.record, w);
         break;
       case "fed":
+        if (m.from === me && m.to === STRANGER) this.helped = true;
         // He has to catch it first.
         if (m.to === STRANGER && w.faces[STRANGER].guest === "mouse") this.later(0.6, () => this.eaten(m.from, m.to, m.food, m.good));
         else if (m.from !== me || w.faces[m.to].guest === "ghost") soon(() => this.eaten(m.from, m.to, m.food, m.good));
@@ -523,6 +528,7 @@ export class Supper {
         break;
       case "arrive": {
         const s = STRANGERS[m.stranger];
+        this.helped = false;
         v.actors[STRANGER].here = 0;
         v.actors[STRANGER].flash = 1.6;
         this.sound.arrive(m.stranger);
@@ -530,7 +536,7 @@ export class Supper {
         break;
       }
       case "sated": {
-        const s = STRANGERS[w.faces[STRANGER].guest as StrangerId], p = mouth(STRANGER);
+        const s = STRANGERS[w.faces[STRANGER].guest as StrangerId], p = mouth(STRANGER), known = this.playing && this.helped ? this.on.friend(s.id) : 0, all = Object.keys(STRANGERS).length;
         w.faces.forEach((f, i) => {
           if (!f.who) return;
           this.later(0.1 + i * 0.07, () => {
@@ -541,7 +547,7 @@ export class Supper {
         });
         for (let i = 0; i < 3; i++) this.later(i * 0.15, () => this.fx.feast(p.x, p.y, true));
         this.sound.sated(w.stranger === "sun");
-        this.tell(s.full, "", w.stranger === "sun" ? 6 : 4.5);
+        this.tell(s.full, known === all ? "You have now fed everybody who ever knocks." : known > 1 ? `You have fed ${known} of the ${all} visitors.` : "", w.stranger === "sun" ? 6 : 4.5);
         break;
       }
       case "leave": {

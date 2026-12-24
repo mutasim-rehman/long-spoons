@@ -1,6 +1,7 @@
 import { NAME } from "../../shared/names.ts";
 import { artOf, GUEST_IDS } from "../glass/guests.ts";
 import { h, keep } from "./dom.ts";
+import { shelf } from "./shelf.ts";
 
 /** For people who would rather not think of a name. All from the spice shelf, so nobody is mistaken for a villager. */
 const NAMES = ["Basil", "Clove", "Sorrel", "Nutmeg", "Juniper", "Saffron", "Fennel", "Quince", "Caraway", "Ginger", "Bramble", "Tansy", "Borage", "Damson", "Anise", "Medlar", "Dill", "Sumac"];
@@ -43,6 +44,7 @@ export class Door {
         h("div", { class: "me" }, "I'm", field, h("span", { class: "pick" },
           h("button", { "aria-label": "Previous guest", onclick: () => turn(-1) }, "‹"), this.kind, h("button", { "aria-label": "Next guest", onclick: () => turn(1) }, "›"))),
         h("div", { class: "go" }, sit, !o.invited && host),
+        shelf(),
         this.crowd));
     this.label();
   }

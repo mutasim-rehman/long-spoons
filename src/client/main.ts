@@ -13,6 +13,7 @@ import { planRose, Story } from "./rose/story.ts";
 import { Door, recall } from "./ui/door.ts";
 import { calm, errand, h, keep, note, svg } from "./ui/dom.ts";
 import { Hall } from "./ui/hall.ts";
+import { friends } from "./ui/shelf.ts";
 import { shareLink, sharePicture } from "./ui/share.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#glass")!;
@@ -103,6 +104,7 @@ class App {
         if (this.story && a >= 0 && b >= 0) this.rose.heart(a, b);
         this.sound.heart(to === this.supper.world.you);
       },
+      friend: (id) => friends.add(id),
       bye: (why) => {
         note(why === "asleep" ? "You nodded off, so a villager took your chair." : "That table is full.");
         this.go("/");
