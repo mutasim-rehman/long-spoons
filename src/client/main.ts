@@ -3,6 +3,7 @@ import { type NightRecord, Who } from "../shared/protocol.ts";
 import { chronicle } from "../shared/chronicle.ts";
 import { Sound } from "./audio/sound.ts";
 import { type Link, LiveLink, SoloLink } from "./game/link.ts";
+import { Fingers } from "./game/fingers.ts";
 import { Supper } from "./game/supper.ts";
 import { View } from "./game/view.ts";
 import type { World } from "./game/world.ts";
@@ -392,24 +393,31 @@ class App {
       }, 120);
     });
     addEventListener("popstate", () => this.route());
-    const s = this.supper;
+    const s = this.supper, fingers = new Fingers(s);
     canvas.addEventListener("pointerdown", (e) => {
       this.sound.wake();
       canvas.setPointerCapture(e.pointerId);
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       if (this.story) return this.touchWindow(e.clientX, e.clientY);
-      s.pointerDown(e.clientX, e.clientY, e.pointerType !== "mouse");
+      if (e.pointerType === "mouse") s.pointerDown(e.clientX, e.clientY, false);
+      else fingers.press(e.pointerId, e.clientX, e.clientY, e.timeStamp);
     });
     canvas.addEventListener("pointermove", (e) => {
       if (this.story) {
         if (e.pointerType === "mouse") this.look(this.rose.hit(e.clientX, e.clientY));
         return;
       }
-      const last = e.getCoalescedEvents?.().at(-1) ?? e;
-      s.pointerMove(last.clientX, last.clientY, e.pointerType !== "mouse");
+      const { clientX: x, clientY: y } = e.getCoalescedEvents?.().at(-1) ?? e;
+      if (e.pointerType === "mouse") s.pointerMove(x, y, false);
+      else fingers.move(e.pointerId, x, y);
     });
-    canvas.addEventListener("pointerup", (e) => s.pointerUp(e.clientX, e.clientY));
-    canvas.addEventListener("pointercancel", (e) => s.pointerUp(e.clientX, e.clientY));
+    const lift = (e: PointerEvent) => {
+      const meant = e.type === "pointerup";
+      if (e.pointerType === "mouse") s.pointerUp(e.clientX, e.clientY, meant);
+      else fingers.lift(e.pointerId, e.clientX, e.clientY, e.timeStamp, meant);
+    };
+    canvas.addEventListener("pointerup", lift);
+    canvas.addEventListener("pointercancel", lift);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("keydown", (e) => {
       this.sound.wake();

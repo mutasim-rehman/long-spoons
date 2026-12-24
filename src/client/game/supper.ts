@@ -364,10 +364,11 @@ export class Supper {
     Object.assign(p, { x, y, touch, seen: true });
     if (p.down && !p.drag && Math.hypot(x - p.x0, y - p.y0) > 9) p.drag = true;
   }
-  pointerUp(x: number, y: number) {
+  /** `meant` is false when the finger was taken away by something else, such as a phone call. */
+  pointerUp(x: number, y: number, meant = true) {
     const p = this.pointer, tap = !p.drag && this.now - p.at < 0.45;
     p.down = false;
-    if (tap) this.tap(x, y);
+    if (meant && tap) this.tap(x, y);
     p.drag = false;
   }
   private tap(x: number, y: number) {
