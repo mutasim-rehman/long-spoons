@@ -197,7 +197,8 @@ export class Table {
   move(i: number, x: number, y: number, food: number) {
     const s = this.seats[i];
     if (!s || s.who !== Who.PERSON || !Number.isFinite(x + y)) return;
-    // Awake means the spoon goes somewhere. A hungry hand trembles by itself, and a spoon left resting on the plates fills up as they turn.
+    // Awake means the spoon goes somewhere. A hungry hand trembles by itself, and a spoon left resting between a plate and a mouth
+    // fills itself and feeds by itself, for as long as you let it.
     if (Math.abs(x - s.hx) + Math.abs(y - s.hy) > STIR) Object.assign(s, { idle: 0, hx: x, hy: y });
     s.x = clamp(x, -2.4, 2.4);
     s.y = clamp(y, -2.4, 2.4);
@@ -466,7 +467,6 @@ export class Table {
     if (this.phase !== "supper" || from === to || !s?.who || !m?.who || from === STRANGER || food >= FOODS.length) return;
     if (this.clock - s.last < 0.2) return;
     s.last = this.clock;
-    s.idle = 0;
     const no = (why: "stuffed" | "king" | "shut" | "wrong") => void this.out.push({ t: "refuse", from, to, food, why });
     if (to === STRANGER) {
       const who = this.stranger;

@@ -148,13 +148,17 @@ describe("a table with company", () => {
     expect(gone).toEqual(["lurker"]);
   });
   test("lets sleepers go, and only sleepers", () => {
-    const p = party(["A", "B"]);
+    const p = party(["A", "B"]), beside = (p.seat("A") + 1) % STRANGER, rest = mouthOf(beside);
+    let fed = 0;
     for (let s = 0; s < ASLEEP + 3; s++) {
       p.host.bytes("B", encodeMove(Math.sin(s) * 0.5, 0, 255));
-      // A is asleep. The hand trembles from hunger, and the plates go round under the spoon and keep filling it.
-      p.host.bytes("A", encodeMove(0.2 + Math.sin(s * 5) * 0.03, 0.6 + Math.cos(s * 3) * 0.03, s % 8));
+      // A is asleep. The hand trembles from hunger, the plates go round under the spoon and keep filling it, and a neighbour eats from it.
+      p.host.bytes("A", encodeMove(rest.x * 0.7 + Math.sin(s * 5) * 0.03, rest.y * 0.7 + Math.cos(s * 3) * 0.03, s % 8));
+      if (s % 6 === 0) p.host.act("A", { t: "feed", to: beside, food: s % 8, wiggle: false });
       p.run(1);
+      fed = Math.max(fed, p.host.table.seats[beside].got.reduce((a, b) => a + b, 0));
     }
+    expect(fed).toBeGreaterThan(3);
     expect(p.said("A", "bye")).toHaveLength(1);
     expect(p.seat("A")).toBe(-1);
     expect(p.seat("B")).toBeGreaterThanOrEqual(0);

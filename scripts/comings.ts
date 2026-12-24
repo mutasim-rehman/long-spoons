@@ -49,6 +49,14 @@ const ada = new Robot({ name: "Ada", size: [900, 560] });
 const note = (r: Robot, words: RegExp, seconds: number) => r.page.waitForFunction((w) => new RegExp(w).test(document.getElementById("note")?.textContent ?? ""), words.source, { timeout: seconds * 1000 }).then(() => true, () => false);
 const said = (r: Robot) => r.page.evaluate(() => document.getElementById("note")?.textContent ?? "");
 
+// Eve sits down at a table of her own, puts her spoon down between the plates and a neighbour, and falls asleep while the rest goes on.
+const eve = new Robot({ name: "Eve", size: [900, 560] });
+await eve.open(browser, near);
+await eve.sit();
+await eve.page.mouse.move(700, 390, { steps: 5 });
+const dozed = clock();
+const asleep = note(eve, /nodded off/, 190).then(async (ok) => ({ ok, after: clock() - dozed, door: (await eve.peek()).door }));
+
 // A table for friends.
 await ada.open(browser, "http://127.0.0.1:5199/");
 await ada.sit(1);
@@ -112,18 +120,17 @@ await pause(900);
 check((await late.peek()).door && new URL(late.page.url()).pathname === "/" && bo.people() === 2, "leaving goes back to the door and frees the chair at once");
 await late.page.close();
 
-// Bo leaves too, and she falls asleep.
+// The Wind can shake a sleeper awake, so this may take up to three minutes. Mostly it takes seventy seconds.
 bo.leave();
-const dozed = clock();
-await note(ada, /nodded off/, 90);
-check(/nodded off/.test(await said(ada)) && (await ada.peek()).door, `after ${(clock() - dozed).toFixed(0)} s without moving: "${await said(ada)}"`);
+const { ok, after: slept, door } = await asleep;
+check(ok && door, `after ${slept.toFixed(0)} s without moving: "${await said(eve)}"`);
 await pause(5000);
-const waited = /nodded off/.test(await said(ada));
-await ada.page.mouse.move(200, 200);
+const waited = /nodded off/.test(await said(eve));
+await eve.shot("comings-asleep");
+await eve.page.mouse.move(200, 200);
 await pause(4600);
-check(waited && !(await said(ada)), "and the message waits until she is back to read it");
-await ada.shot("comings-asleep");
-const errors = [ada, late].flatMap((r) => r.errors).filter((e) => !/WebSocket|ERR_|502/.test(e));
+check(waited && !(await said(eve)), "and the message waits until she is back to read it");
+const errors = [ada, late, eve].flatMap((r) => r.errors).filter((e) => !/WebSocket|ERR_|502/.test(e));
 check(!errors.length, `no unexpected errors ${errors.join(" | ")}`);
 await browser.close();
 cable.close();
