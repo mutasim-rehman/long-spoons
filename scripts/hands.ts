@@ -4,7 +4,7 @@
  *   tap    a finger that taps things
  *   drag   a finger that steers the spoon and watches where it goes
  *   side   the same finger, on a phone held sideways
- *   drop   a finger that drags the food itself and lets go on a face, and never looks at the spoon
+ *   drop   a finger that drags the food itself and lets go on a face, never looks at the spoon, and presses slowly
  *   keys   a keyboard
  * Each has to pick up food, fail to feed themselves, feed somebody, be fed, beg, and say thanks.
  * Usage: tsx scripts/hands.ts [url] [mouse,tap,drag,side,drop,keys]
@@ -33,6 +33,14 @@ await Promise.all(kinds.map(async (kind) => {
   let line!: CDPSession, finger: XY = { x: 0, y: 0 }, down = false, held = new Set<string>();
   const put = async (type: "touchStart" | "touchMove" | "touchEnd") => { await line.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [finger] }); };
   const lift = async () => { if (down) await put("touchEnd"); down = false; };
+  /** A tap, or for careful hands a press of more than half a second. */
+  const poke = async (at: XY) => {
+    if (kind !== "drop") return r.page.touchscreen.tap(at.x, at.y);
+    finger = { x: at.x, y: at.y };
+    await put("touchStart");
+    await wait(600);
+    await put("touchEnd");
+  };
   const press = async (want: string[]) => {
     for (const k of held) if (!want.includes(k)) { await r.page.keyboard.up(k); held.delete(k); }
     for (const k of want) if (!held.has(k)) { await r.page.keyboard.down(k); held.add(k); }
@@ -168,13 +176,13 @@ await Promise.all(kinds.map(async (kind) => {
   await empty();
   const me = (await r.peek()).faces.find((f) => f.seat === (r as unknown as { you?: number }).you) ?? (await r.peek()).faces[(await r.peek()).you], begs = await did("beg"), hearts = await did("heart");
   if (kind === "keys") await r.page.keyboard.press("Space");
-  else if (touch) await r.page.touchscreen.tap(me.x, me.y);
+  else if (touch) await poke(me);
   else await r.page.mouse.click(me.x, me.y);
   await wait(500);
   say((await did("beg")) > begs, "can ask for food");
   const friend = (await r.peek()).faces.find((f) => f.seat !== me.seat && f.seat !== 6)!;
   if (kind === "keys") await r.page.keyboard.press("KeyT");
-  else if (touch) await r.page.touchscreen.tap(friend.x, friend.y);
+  else if (touch) await poke(friend);
   else await r.page.mouse.click(friend.x, friend.y);
   await wait(1300);
   say((await did("heart")) > hearts, "can say thanks");

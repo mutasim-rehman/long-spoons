@@ -400,10 +400,10 @@ export class Supper {
   }
   /** `meant` is false when the finger was taken away by something else, such as a phone call. */
   pointerUp(x: number, y: number, meant = true) {
-    const p = this.pointer, tap = !p.drag && this.now - p.at < 0.45;
+    const p = this.pointer, held = this.now - p.at, tap = !p.drag && held < 0.45, moved = Math.hypot(p.rx - p.x0, p.ry - p.y0) > 0;
     p.down = false;
     if (meant && tap) this.tap(x, y);
-    else if (meant && p.touch && p.drag) this.letGo(x, y);
+    else if (meant && p.touch && p.drag) this.letGo(x, y, !moved && held < 1.5);
     Object.assign(p, { drag: false, trail: false, from: -1, on: -1 });
   }
   /**
@@ -445,9 +445,10 @@ export class Supper {
     else return false;
     return true;
   }
-  /** Food can be dropped on a face, like a card on a pile. */
-  private letGo(x: number, y: number) {
+  /** Food can be dropped on a face, like a card on a pile. A `slow` finger never moved, so it was only a long tap. */
+  private letGo(x: number, y: number, slow: boolean) {
     const seat = this.seatAt(x, y), me = this.world.you;
+    if (slow && (seat >= 0 || this.mouseAt(x, y))) return this.tap(x, y);
     if (!this.eating || seat < 0 || !this.world.faces[seat].who || (seat === me && this.pointer.fetch > this.now)) return;
     if (this.unfit(seat)) this.go({ dish: this.pointer.from });
     this.bring(seat);
