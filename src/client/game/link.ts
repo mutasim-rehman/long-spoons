@@ -87,9 +87,16 @@ export class LiveLink implements Link {
   readonly live = true;
   onMsg: Link["onMsg"] = () => {};
   onTick: Link["onTick"] = () => {};
-  onLost = () => {};
   private readonly ws: WebSocket;
   private done = false;
+  private lost = false;
+  private tell = () => {};
+  /** A line can break before anybody is listening, while the lights go out. Then they hear of it as soon as they do. */
+  set onLost(f: () => void) {
+    this.tell = f;
+    if (this.lost) queueMicrotask(f);
+  }
+  get onLost() { return this.tell; }
   /** Counted in frames, so a page that was asleep in the background gets a moment to catch up. */
   private quiet = 0;
 
@@ -108,8 +115,8 @@ export class LiveLink implements Link {
   }
   private drop() {
     if (this.done) return;
-    this.done = true;
-    this.onLost();
+    this.done = this.lost = true;
+    this.tell();
   }
 
   /** Resolves once the line is open, or rejects within `patience` milliseconds. */

@@ -77,6 +77,14 @@ class App {
   private tries = 0;
   /** A friend's table, if you came by an invitation. */
   private code = "";
+  /** You asked for a table of your own, and it is not ready yet. */
+  private host = false;
+  /** The search for a lost chair: when it ends, and how often we have knocked. */
+  private lost: { until: number; knocks: number } | null = null;
+  private steady = 0;
+  /** What we say while we are looking for a chair. */
+  private looking: HTMLElement | null = null;
+  private slow = 0;
 
   constructor() {
     const R = new Renderer(canvas);
@@ -100,6 +108,13 @@ class App {
         this.lower();
         this.fade = 1;
         this.table = w.code;
+        this.seek(false);
+        if (this.lost) note("There you are.", 1.6);
+        else if (this.host) note("Your table is ready. Use the top button to invite people.", 6);
+        this.host = false;
+        // A line that breaks again within seconds is still the same trouble, so keep counting.
+        clearTimeout(this.steady);
+        this.steady = window.setTimeout(() => { this.lost = null; }, 10_000);
       },
       begin: () => { if (!this.door) void this.back(); },
       window: (n, w) => {
@@ -168,6 +183,8 @@ class App {
     this.door?.close();
     this.hall?.close();
     this.door = this.hall = null;
+    this.lost = null;
+    this.seek(false);
     this.leaving = 0;
     this.fade = 1;
     document.getElementById("tools")?.remove();
@@ -231,6 +248,9 @@ class App {
     const scene = this.scene, started = performance.now(), ask = new URLSearchParams(location.search), rehearse = ask.get("rehearse");
     this.sound.wake();
     this.fade = 0;
+    this.table = "";
+    this.host = friends && !rehearse;
+    this.seek(true);
     let link: Link;
     if (rehearse) (link = new SoloLink(Number(ask.get("seed")) || 5) as Link & SoloLink).rehearse(rehearse.split(","));
     else try {
@@ -238,8 +258,7 @@ class App {
       link = await LiveLink.open(code ? `/api/table/${code}` : "/api/sit");
       if (code) history.replaceState(null, "", `/t/${code}`);
     } catch {
-      link = new SoloLink();
-      note("Nobody else is up. The villagers will eat with you.");
+      link = this.alone();
     }
     await wait(Math.max(0, 260 - (performance.now() - started)));
     if (scene !== this.scene) return link.close();
@@ -247,11 +266,28 @@ class App {
     this.fade = 0;
     this.view.veil = this.view.titled = 0;
     this.supper.lesson = keep.get("taught") ? 4 : 0;
+    this.seek(true);
     this.take(link);
     this.demo = null;
     canvas.classList.add("eating");
     this.tools(true);
-    if (friends) note("Your table is ready. Use the top button to invite people.", 6);
+  }
+  /** Say that we are looking for a chair, but only if it takes a while. */
+  private seek(on: boolean) {
+    clearTimeout(this.slow);
+    this.looking?.remove();
+    this.looking = null;
+    if (on) this.slow = window.setTimeout(() => { this.looking = note("Looking for a free chair…", 90); }, 1200);
+  }
+  /** No line to the tables. Some offices and hotels block it, and so does a day with too many guests. The villagers still come. */
+  private alone() {
+    this.seek(false);
+    const why = this.code ? "We can't reach your friend's table." : this.host ? "We can't open a table for friends right now." : "We can't reach the other tables right now.";
+    note(`${why} The villagers will eat with you.${this.code ? " To try again, reload the page." : ""}`, this.code || this.host ? 8 : 5);
+    // Nobody should pass on an address that leads to a table without you.
+    if (this.host) history.replaceState(null, "", "/");
+    this.host = false;
+    return new SoloLink();
   }
 
   /** Take a chair at the other end of this line. */
@@ -264,17 +300,22 @@ class App {
   /** The line dropped. Phones do this all the time, so quietly try to get the same chair back. */
   private async again() {
     const scene = this.scene;
-    note("Finding your chair again…", 90);
-    for (let i = 0, end = performance.now() + 60_000; performance.now() < end; i++) {
-      try {
-        const link = await LiveLink.open(`/api/table/${this.table}`, 4000);
-        if (scene !== this.scene) return link.close();
-        this.take(link);
-        return note("There you are.", 1.6);
-      } catch {
-        await wait(Math.min(4000, 500 * (i + 1)));
-      }
+    clearTimeout(this.steady);
+    if (!this.table) {
+      // We never had a chair. The line opens here, but nothing comes through it.
+      this.take(this.alone());
+      return this.tools(true);
+    }
+    const lost = (this.lost ??= { until: performance.now() + 60_000, knocks: 0 });
+    this.seek(false);
+    this.looking = note("Finding your chair again…", 90);
+    while (performance.now() < lost.until) {
+      // At once, and then with more and more patience. A table in trouble is not helped by a crowd at the door.
+      await wait(Math.min(4000, 500 * lost.knocks++));
       if (scene !== this.scene) return;
+      const link = await LiveLink.open(`/api/table/${this.table}`, 4000).catch(() => null);
+      if (scene !== this.scene) return link?.close();
+      if (link) return this.take(link);
     }
     note("We lost the table. Here is the door again.");
     this.go("/");

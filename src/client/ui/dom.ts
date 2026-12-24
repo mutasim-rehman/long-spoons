@@ -50,7 +50,9 @@ let gone = 0;
 /** A short message near the top of the screen. */
 export function note(text: string, seconds = 3.2) {
   document.getElementById("note")?.remove();
-  document.body.append(h("div", { id: "note", role: "status" }, text));
+  const el = h("div", { id: "note", role: "status" }, text);
+  document.body.append(el);
   clearTimeout(gone);
-  gone = window.setTimeout(() => document.getElementById("note")?.remove(), seconds * 1000);
+  gone = window.setTimeout(() => el.remove(), seconds * 1000);
+  return el;
 }
