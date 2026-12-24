@@ -191,10 +191,11 @@ export class Renderer {
     }
     const pair = this.sheet(pw, ph, scale, ox * scale + pad, oy * scale + pad);
     draw(new Glazier(pair[0], pair[1], typeof seed === "number" ? rng(seed) : seed));
-    const gl = this.gl;
+    const gl = this.gl, atlas = this.atlasTex;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    pair.forEach((c, i) => {
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTex![i]);
+    // While the picture is lost there is nowhere to put this. Everything is painted again when it comes back.
+    if (atlas) pair.forEach((c, i) => {
+      gl.bindTexture(gl.TEXTURE_2D, atlas[i]);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, s.x, s.y, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas as HTMLCanvasElement);
     });
     const out = {

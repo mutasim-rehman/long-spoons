@@ -414,6 +414,8 @@ class App {
     this.last = now;
     const v = this.view, atDoor = this.door ? 1 : 0;
     v.veil = ease(v.veil, atDoor, 4, dt);
+    // Asked for first, so that one bad frame can never be the last one.
+    requestAnimationFrame((t) => this.frame(t));
     v.titled = ease(v.titled, atDoor, 5, dt);
     v.dim = this.rose.fade = ease(v.dim, this.fade, this.fade ? 6 : 11, dt);
     v.away = ease(v.away, this.leaving, 6, dt);
@@ -423,7 +425,6 @@ class App {
       this.rose.draw(dt, now);
       if (w.phase === "window") this.story.seconds(Math.max(0, Math.ceil(w.until - w.clock)));
     }
-    requestAnimationFrame((t) => this.frame(t));
   }
   /** If frames keep arriving late, draw fewer pixels. */
   private govern(gap: number) {
@@ -447,7 +448,7 @@ function start() {
     Object.assign(window, { longspoons: app });
   } catch (e) {
     console.error(e);
-    ui.append(h("p", { class: "plain" }, "This window needs WebGL 2 to let the light through. Please try a newer browser."));
+    ui.append(h("p", { class: "plain" }, "The light won't come through. Close a few other tabs and load this page again. If that doesn't help, please try a newer browser."));
   }
 }
 // Names are painted onto the glass, so the lettering has to arrive first. Three seconds is long enough to wait.
