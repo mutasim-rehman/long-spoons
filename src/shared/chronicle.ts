@@ -50,6 +50,11 @@ const UNFED: Record<StrangerId, string[]> = {
   mouse: ["They gave me a chair, and then they were careful. Of all the nights to be careful.", "I had a chair for a while. I know the way back down."],
   sun: ["They nearly fed the Sun. She got up on one elbow. It was a grey morning.", "The Sun stayed in bed, so the morning came without her."],
 };
+/** For the nights he had a chair and got some of what he hoped for. */
+const NEARLY = {
+  lines: ["They gave me a chair, and spilled nearly enough. I have nearly no complaints.", "Tonight I was a guest. I could have managed a little more, but I did not like to say."],
+  titles: ["The Night I Went Back Under", "The Night I Was Nearly Full"],
+};
 const NIGHTS: Partial<Record<StrangerId, [fed: string[], unfed: string[]]>> = {
   moon: [["The Night the Moon Got Round", "The Night of the Second Helping"], ["The Night of Half a Moon", "The Night of the Thin Moon"]],
   wolf: [["The Night the Wolf Stayed", "The Night the Wolf Fell Asleep", "The Wolf's Good Manners"], ["The Night of the Missing Spoon", "The Night We Counted the Spoons", "The Night the Wolf Left Hungry"]],
@@ -70,6 +75,8 @@ export function chronicle(n: NightRecord): Chronicle {
     gave: n.gave[i].reduce((x, y) => x + y, 0), got: n.gave.reduce((x, row) => x + row[i], 0),
   }));
   const fed = (id: StrangerId) => (n.strangers.find((s) => s.id === id)?.fed ?? 0) > 0.99;
+  // What people spill for him while he has a chair is not in anybody's count of drops.
+  const seated = n.strangers.some((s) => s.id === "mouse"), treat = n.strangers.find((s) => s.id === "mouse")?.fed ?? 0, nearly = treat >= 0.25 && treat <= 0.99;
   const all = seats.map((s) => s.gave), mean = all.reduce((x, y) => x + y, 0) / seats.length || 1;
   const guests: Line[] = [], names: Line[] = [];
   const say = (weight: number, about: number, ...texts: string[]) => guests.push({ weight: weight + (seats[about].person ? 3 : 0) + r() * 2, about: String(about), text: pick(r, texts).replace(/,([.,])/g, "$1") });
@@ -77,7 +84,7 @@ export function chronicle(n: NightRecord): Chronicle {
   for (const s of seats) {
     const { A, a, i, gave, got, dropped } = s, best = Math.max(...n.gave[i].slice(0, 6)), b = seats[n.gave[i].indexOf(best)];
     if (gave === Math.max(...all) && gave >= 8) {
-      if (dropped === 0) say(6, i, `${A} gave away ${spoonfuls(gave)} and dropped none. I do not care for ${a}.`);
+      if (dropped === 0 && !treat) say(6, i, `${A} gave away ${spoonfuls(gave)} and dropped none. I do not care for ${a}.`);
       else say(5, i, `${A} gave away ${spoonfuls(gave)}. A saint. Saints are hard on mice.`, `${A} fed somebody else ${times(gave)}, on purpose.`, `${A} gave away ${spoonfuls(gave)} and was seen to enjoy it.`);
       if (got < gave * 0.45) say(6, i, `${A} gave away ${spoonfuls(gave)} and got ${num(got)} back. Nobody did the sums but me.`);
       if (gave >= 24 && gave > mean * 1.45) names.push({ weight: 5, about: "", text: `The Night ${a} Fed Everyone` });
@@ -92,7 +99,7 @@ export function chronicle(n: NightRecord): Chronicle {
       if (n.gave[b.i][i] >= 5) names.push({ weight: 2.5, about: "", text: `The Night of ${a} and ${b.a}` });
     }
     if (got === 0) say(7, i, `Nobody fed ${A}. Not once. I would have said something, but I am a mouse.`);
-    else if (got <= 4 && n.spilled > got) say(6, i, `${A} was fed ${times(got)}. I was fed more than that, and I was not invited.`);
+    else if (got <= 4 && n.spilled > got) say(6, i, `${A} was fed ${times(got)}. I was fed more than that, and I ${seated ? "am a mouse" : "was not invited"}.`);
     else if (got === Math.max(...seats.map((q) => q.got)) && got >= 12) say(3, i, `${A} was fed ${times(got)}. There was a queue.`, `${A} ate ${spoonfuls(got)} and gave thanks for some of them.`);
   }
 
@@ -102,16 +109,16 @@ export function chronicle(n: NightRecord): Chronicle {
     if (k >= 5) names.push({ weight: 4, about: "", text: `The Night ${one.a} Toasted ${two.a}` });
   }
 
-  const visits = n.strangers.filter((s) => s.id !== "sun").map((s) => ({ weight: (s.id === "moon" ? 0 : 3) + r() * 2, about: s.id, text: pick(r, (fed(s.id) ? FED : UNFED)[s.id]) }));
+  const visits = n.strangers.filter((s) => s.id !== "sun").map((s) => ({ weight: (s.id === "moon" ? 0 : 3) + r() * 2, about: s.id, text: pick(r, s.id === "mouse" && nearly ? NEARLY.lines : (fed(s.id) ? FED : UNFED)[s.id]) }));
   for (const s of n.strangers) {
     const t = NIGHTS[s.id];
-    if (t) names.push({ weight: s.id === "moon" ? 1 : fed(s.id) ? 3.4 : 3, about: s.id, text: pick(r, t[fed(s.id) ? 0 : 1]) });
+    if (t) names.push({ weight: s.id === "moon" ? 1 : fed(s.id) ? 3.4 : 3, about: s.id, text: pick(r, s.id === "mouse" && nearly ? NEARLY.titles : t[fed(s.id) ? 0 : 1]) });
   }
   const sun = n.strangers.find((s) => s.id === "sun")?.fed ?? 0;
   if (sun < 0.99) names.push({ weight: 3, about: "", text: sun > 0.5 ? "The Grey Morning" : "The Morning Without the Sun" });
   if (n.strangers.length && n.strangers.every((s) => s.fed > 0.99)) names.push({ weight: 4.5, about: "", text: "The Night Everybody Ate" });
   if (n.spilled >= 23) names.push({ weight: 5, about: "", text: "The Night of the Enormous Mouse" });
-  if (n.spilled === 0) names.push({ weight: 4, about: "", text: "The Night the Mouse Went Hungry" });
+  if (n.spilled === 0 && !treat) names.push({ weight: 4, about: "", text: "The Night the Mouse Went Hungry" });
 
   const top = (list: Line[], count: number) => {
     const seen = new Set<string>();
@@ -120,11 +127,12 @@ export function chronicle(n: NightRecord): Chronicle {
   const title = draw(r, names);
   // If the night is named after a visitor, the story has to mention them.
   for (const v of visits) if (v.about === title?.about) v.weight += 9;
-  const people = top(guests, 2), lines = [...(people.length < 2 || r() < 0.4 ? [pick(r, n.strangers.some((s) => s.id === "mouse" && s.fed > 0.99) ? SEATED : OPENERS)] : []), ...people, ...top(visits, 1)];
+  const people = top(guests, 2), lines = [...(people.length < 2 || r() < 0.4 ? [pick(r, seated ? SEATED : OPENERS)] : []), ...people, ...top(visits, 1)];
   lines.push(sun > 0.99 ? pick(r, FED.sun) : UNFED.sun[sun > 0.5 ? 0 : 1]);
   const S = Cap(spoonfuls(n.spilled));
   lines.push(
-    n.spilled === 0 ? "Nothing fell on the floor. I have never been so insulted."
+    n.spilled === 0 ? (treat ? "Nothing else fell all night. For once I did not mind." : "Nothing fell on the floor. I have never been so insulted.")
+    : n.spilled < 5 && fed("mouse") ? `${S} more reached the floor. That is tomorrow's supper.`
     : n.spilled < 5 ? `${S} reached the floor. A light supper.`
     : n.spilled < 12 ? `${S} reached the floor. I have loosened my belt.`
     : n.spilled < 23 ? `${S} reached the floor. I no longer fit through my door.`

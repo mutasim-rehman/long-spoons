@@ -29,6 +29,24 @@ describe("the mouse's account", () => {
     }
     expect(bad).toEqual([]);
   });
+  test("remembers whether he had a chair, and what he ate in it", () => {
+    const bad = new Set<string>();
+    for (const n of nights) for (const spilled of [0, 3, 9, 30]) for (const fed of [null, 0, 0.5, 1]) {
+      const c = structuredClone(n);
+      c.spilled = spilled;
+      if (!spilled) for (const s of c.seats) s.dropped = 0;
+      // On some of these nights he had come by himself.
+      c.strangers = c.strangers.filter((s) => s.id !== "mouse");
+      if (fed !== null) c.strangers.push({ id: "mouse", fed });
+      const { title, lines } = chronicle(c), text = [title, ...lines].join(" ");
+      const never = (when: boolean, re: RegExp) => { const m = when && text.match(re); if (m) bad.add(`chair ${fed}, spilled ${spilled ? "some" : 0}: ${m[0]}`); };
+      never(fed === null, /gave me a chair|had a chair|from a chair|for me\. I am writing|sitting down|was a guest|Went Back Under|Was Invited/i);
+      never(fed !== null, /not offered a chair|ever asked me|Nobody counted me|under the table for all|the whole time|not invited/);
+      never(!!fed, /dropped none|Went Hungry|so insulted|they were careful|Everybody Was Careful/);
+      never(fed === 1, /A light supper/);
+    }
+    expect([...bad].sort()).toEqual([]);
+  });
   test("names plenty of different nights", () => {
     expect(new Set(nights.map((n) => chronicle(n).title)).size).toBeGreaterThan(18);
   });
