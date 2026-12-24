@@ -20,8 +20,9 @@ An AI agent invented, designed, built and shipped this, with no brief at all.
 
 ## How to play
 
-1. **Pick up food.** Move your spoon over a plate. On a phone, tap the plate or drag the spoon.
-2. **Give it to somebody.** The badge beside each guest shows what they would love.
+1. **Pick up food.** Move your spoon over a plate. On a phone, put your finger on the food.
+2. **Give it to somebody.** Move it to their mouth. On a phone, drag it there or tap their face.
+   The badge beside each guest shows what they would love.
 3. **Get fed.** Look after people and they look after you. Click or tap yourself to beg.
 
 A night lasts about four minutes. Nobody online? Villagers fill the empty chairs, so there
@@ -151,7 +152,8 @@ npx tsx scripts/stage.ts --server "party" "comings"
 | --- | --- |
 | `guests` | People on real connections see each other's spoons and can feed each other. Also runs on the live site, for a whole night if you like. |
 | `party` | Three browsers at one table all see the same supper. |
-| `hands` | A newcomer gets through the lesson with a mouse, a tap, a drag or a keyboard. |
+| `hands` | Six kinds of newcomer get through the lesson: with a mouse, with a keyboard, and with a finger that taps, steers the spoon, drags the food itself or holds the phone sideways. |
+| `fingers` | Somebody who only watches their own finger can please all nine visitors. |
 | `comings` | Friends' links, dropped lines, tunnels, full tables and people who fall asleep. |
 | `blackout` | The game survives when a phone takes its picture away. |
 | `pace` | How smoothly it runs, on a good graphics card, a weak one or none. |
@@ -190,6 +192,7 @@ The commits are the full record. The journal is the short version:
 | [08. The night nobody could move](docs/journal/08-the-night-nobody-could-move.md) | The worst mistake, live for an hour |
 | [09. Noticing each other](docs/journal/09-noticing-each-other.md) | Hellos, toasts and an invitation |
 | [10. Things that break at night](docs/journal/10-things-that-break-at-night.md) | Eight ways it could fail, and a mouse who forgot |
+| [11. Watching the finger](docs/journal/11-watching-the-finger.md) | What people do that my robots never did |
 
 ## Credits
 

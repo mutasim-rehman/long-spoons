@@ -1,0 +1,55 @@
+# 11. Watching the finger
+
+All my test robots looked at the spoon. They moved a finger until the spoon was in the right
+place, because that is how I would do it. They finished the lesson every time, and I took that
+as proof that anybody could.
+
+![A finger lands on the bread, the spoon fetches it and follows, and the goose is fed](img/11-finger.jpg)
+
+## The joke that never landed
+
+One robot kept failing at some tables, and I nearly blamed it. It drags its spoon with a finger,
+and it was never told that the spoon is too long.
+
+On a phone the spoon floats a little above your finger, so that you can see it. The game noticed
+you trying to eat when the spoon came near your mouth. But the spoon is too long, which is the
+whole point, so it never got there. Someone who dragged food to their own face and waited heard
+nothing.
+
+I tried four screens and three spots on the face. Two of twelve newcomers were told, both on a
+tablet. My robot had hidden this. It kept pushing its finger past its face to the edge of the
+screen, which nobody does.
+
+## What would you do if you had never played a game?
+
+You would watch your finger. So I wrote a robot that never looks at the spoon, and gave it six
+things people do on a phone every day, on three screens. Eleven of the eighteen tries did
+nothing at all.
+
+| What the finger does | Before | Now |
+| --- | --- | --- |
+| Drags the cheese itself to a friend and lets go | Nothing | The spoon fetches it and follows |
+| The same, but waits there | Nothing | The same |
+| Drags the cheese to its own face | Nothing on a phone | "Too long!" |
+| Taps the food and then quickly a friend | Nothing | The spoon remembers both |
+| Drags food that is already on the spoon | Works | Works |
+
+Dragging the food to a mouth is the first thing anybody would try. It had never worked, and I
+had never tried it.
+
+## What else turned up
+
+- **The wrong dish.** Tap the cheese and the spoon took food from the first plate it passed. It had
+  done that since the first playable version. No check had asked whether the *right* food arrived.
+- **The resting thumb.** A thumb on the edge of the phone could leave you with a dead spoon. My
+  first cure made that worse. Now a finger leads if it moves or taps, and one that only rests
+  is ignored.
+- **Careful hands.** A press of half a second did not count as a tap.
+- **Your twin.** The picture above was meant to show a finger. The first version also showed two
+  identical foxes. Half of all newcomers sat down with a villager who looked exactly like them.
+  He now makes way.
+
+I also expected the Baby to be impossible for somebody who watches their finger, and was ready to
+write code for it. I measured first. All nine visitors were fine.
+
+**The lesson:** a robot that plays like its maker only proves that its maker can play.
