@@ -1,5 +1,6 @@
 import { Host, RATE } from "../../shared/host.ts";
-import { type Act, decodeTick, encodeMove, type Msg, type Tick } from "../../shared/protocol.ts";
+import { type Act, decodeTick, encodeMove, type Hour, type Msg, type Tick } from "../../shared/protocol.ts";
+import { STRANGERS, type StrangerId } from "../../shared/strangers.ts";
 
 /** A line to a table, wherever it runs. */
 export interface Link {
@@ -39,6 +40,13 @@ export class SoloLink implements Link {
   }
   send(a: Act) {
     this.host.act("me", a);
+    if (a.t === "sit" && this.script) this.host.table.hours = this.script;
+  }
+  /** Rehearse a particular night: `?rehearse=wolf,sun` skips the small talk. */
+  private script: Hour[] | null = null;
+  rehearse(cast: string[]) {
+    const known = cast.filter((c): c is StrangerId => c in STRANGERS);
+    this.script = [{ stranger: null, length: 2.5 }, ...known.map((stranger) => ({ stranger, length: STRANGERS[stranger].id === "sun" ? 50 : 42 }))];
   }
   move(x: number, y: number, food: number) {
     this.host.bytes("me", encodeMove(x, y, food));

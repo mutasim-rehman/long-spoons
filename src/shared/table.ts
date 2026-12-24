@@ -284,7 +284,7 @@ export class Table {
     this.visit(hour, t, dt);
 
     let sum = 0;
-    const rate = [0.03, 0.037, 0.045, 0.05, 0.046][this.hour] * this.appetite;
+    const rate = ([0.03, 0.037, 0.045, 0.05][this.hour] ?? 0.046) * this.appetite;
     for (let i = 0; i < STRANGER; i++) {
       const s = this.seats[i];
       const beside = this.stranger === "death" && !this.sated && (i === 0 || i === STRANGER - 1) ? 2 : 1;

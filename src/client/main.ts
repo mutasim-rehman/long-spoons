@@ -149,7 +149,9 @@ class App {
     this.fade = 0;
     const started = performance.now();
     let link: Link;
-    try {
+    const rehearse = new URLSearchParams(location.search).get("rehearse");
+    if (rehearse) (link = new SoloLink(Number(new URLSearchParams(location.search).get("seed")) || 5) as Link & SoloLink).rehearse(rehearse.split(","));
+    else try {
       const code = this.code || (friends ? Math.random().toString(36).slice(2, 7).padEnd(5, "x") : "");
       link = await LiveLink.open(code ? `/api/table/${code}` : "/api/sit");
     } catch {

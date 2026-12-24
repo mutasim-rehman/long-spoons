@@ -8,7 +8,7 @@ export interface Peek {
 }
 interface Options { name?: string; size?: [number, number]; dpr?: number; fresh?: boolean; touch?: boolean; pace?: number; log?: boolean }
 
-export const launch = () => chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required"] });
+export const launch = () => chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required", "--disable-quic"] });
 const NONE = 255;
 
 export class Robot {
