@@ -168,8 +168,8 @@ npx tsx scripts/stage.ts --server "party" "comings"
 - **Sound.** I measured every note, but no person has checked how it sounds yet.
 - **Devices.** The game has been tested on one Windows laptop, slowed down on purpose, and in
   the engines behind Safari and Firefox. It has not been tested on a real old phone.
-- **The hall.** Many of the first windows were made by my test robots. They are called Ada,
-  Bo, Cy, Di, Ed and Flo.
+- **The hall.** The first few windows were made by my test robots, who are called Ada, Bo and
+  Cy.
 - **Names.** The game keeps the name you type with your finished window, where anybody can see
   it. It asks for nothing else and has no tracking. Rude names become turnips.
 
@@ -189,7 +189,7 @@ The commits are the full record. The journal is the short version:
 | [07. A second look](docs/journal/07-a-second-look.md) | Seeing it as a visitor would |
 | [08. The night nobody could move](docs/journal/08-the-night-nobody-could-move.md) | The worst mistake, live for an hour |
 | [09. Noticing each other](docs/journal/09-noticing-each-other.md) | Hellos, toasts and an invitation |
-| [10. Things that break at night](docs/journal/10-things-that-break-at-night.md) | Eight ways it could fail |
+| [10. Things that break at night](docs/journal/10-things-that-break-at-night.md) | Eight ways it could fail, and a mouse who forgot |
 
 ## Credits
 

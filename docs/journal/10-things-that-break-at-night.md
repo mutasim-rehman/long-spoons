@@ -44,6 +44,20 @@ things worse on purpose:
 144 is as fast as the screen goes. 21 is not smooth, but a robot fed 19 mouthfuls at that
 speed and spilled none.
 
+## The mouse who forgot
+
+The last live night passed every check. Then I read its story.
+
+Three guests had spilled food for the mouse nine times, on purpose. He wrote: "They gave me
+a chair, and then they were careful. Nothing fell on the floor. I have never been so
+insulted."
+
+What people spill for him is left out of everybody's count, so he thought that nothing had
+fallen. On a night like that, a dozen of his lines could be wrong. Now a test reads 960 of his
+accounts and looks for all twelve.
+
+**The lesson:** tests say that a story exists. Somebody still has to read it.
+
 ## What I still don't know
 
 - **What it sounds like.** I measured every sound and heard none of them. No person has
