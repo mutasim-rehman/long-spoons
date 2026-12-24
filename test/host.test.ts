@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { GUEST_IDS } from "../src/client/glass/guests.ts";
-import { ASLEEP, Host, RATE, STANDING } from "../src/shared/host.ts";
+import { ASLEEP, Host, RATE, STANDING, WARM } from "../src/shared/host.ts";
 import { clean, rude } from "../src/shared/names.ts";
 import { type Act, encodeMove, type Msg, Who } from "../src/shared/protocol.ts";
 import { ANIMALS, mouthOf, STRANGER } from "../src/shared/table.ts";
@@ -47,6 +47,27 @@ describe("a table with company", () => {
     p.host.leave("A2");
     p.come("B");
     expect([t.phase, t.hour]).toEqual(["supper", 0]);
+  });
+  test("keeps the chair warm when a line drops, and nobody else notices", () => {
+    const p = party(["A", "B"]), mine = p.seat("B"), seats = () => p.said("A", "seat").length, before = seats();
+    p.host.table.seats[mine].got[p.seat("A")] = 5;
+    p.host.lost("B");
+    p.run(WARM - 2);
+    expect(p.host.table.people).toBe(2);
+    p.come("B", {}, "B2");
+    p.run(WARM + 2);
+    expect([p.seat("B2"), p.host.table.seats[mine].got[p.seat("A")], p.host.guests.size, seats()]).toEqual([mine, 5, 2, before]);
+  });
+  test("gives a warm chair to a villager if nobody comes back", () => {
+    const p = party(["A", "B"]), mine = p.seat("B"), gone: string[] = [];
+    p.host.onLeave = (id) => { gone.push(id); p.host.leave(id); };
+    p.host.lost("B");
+    p.run(WARM + 1);
+    expect([gone, p.host.table.seats[mine].who, p.host.table.people]).toEqual([["B"], Who.VILLAGER, 1]);
+    // Somebody who never sat down has no chair to keep.
+    p.host.join("lurker", { say: () => {}, show: () => {} });
+    p.host.lost("lurker");
+    expect([gone, p.host.guests.size]).toEqual([["B", "lurker"], 1]);
   });
   test("lets a new line replace a dead one", () => {
     const p = party(["A", "B"]), mine = p.seat("B");
@@ -130,6 +151,8 @@ describe("a table with company", () => {
     const p = party(["A", "B"]);
     for (let s = 0; s < ASLEEP + 3; s++) {
       p.host.bytes("B", encodeMove(Math.sin(s) * 0.5, 0, 255));
+      // A is asleep. The hand trembles from hunger, and the plates go round under the spoon and keep filling it.
+      p.host.bytes("A", encodeMove(0.2 + Math.sin(s * 5) * 0.03, 0.6 + Math.cos(s * 3) * 0.03, s % 8));
       p.run(1);
     }
     expect(p.said("A", "bye")).toHaveLength(1);
@@ -151,8 +174,6 @@ describe("after the window goes up", () => {
     const p = finish(["A", "B"]), t = p.host.table;
     p.host.act("A", { t: "ready" });
     p.run(2);
-      // A is asleep. The hand trembles from hunger, and the plates go round under the spoon and keep filling it.
-      p.host.bytes("A", encodeMove(0.2 + Math.sin(s * 5) * 0.03, 0.6 + Math.cos(s * 3) * 0.03, s % 8));
     expect(t.phase).toBe("window");
     p.host.act("B", { t: "ready" });
     p.run(2);

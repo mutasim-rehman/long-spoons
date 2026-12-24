@@ -10,6 +10,8 @@ export const RATE = 12;
 export const ASLEEP = 70;
 /** Seconds a line may stay open without a chair. Lids get closed and tabs get forgotten, and a table with nobody at it should sleep. */
 export const STANDING = 20;
+/** Seconds a chair stays warm after a line drops. Phones lose their line in every tunnel and are back before the soup is cold. */
+export const WARM = 9;
 /** People can send whatever they like. This lets through whole numbers from 0 up to `n`, and nothing else. */
 const within = (v: unknown, n: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < n;
 
@@ -17,7 +19,8 @@ export interface Guest {
   say(m: Msg): void;
   show(tick: ArrayBuffer): void;
 }
-interface Seated { guest: Guest; tokens: number; key: string; standing: number }
+interface Seated { guest: Guest; tokens: number; key: string; standing: number; /** Seconds since the line dropped, or -1. */ lost: number }
+const NOBODY: Guest = { say: () => {}, show: () => {} };
 
 /**
  * Runs one table for the people at it. The server and the browser both use this class,
@@ -37,7 +40,16 @@ export class Host {
   }
 
   join(id: string, guest: Guest) {
-    this.guests.set(id, { guest, tokens: 30, key: "", standing: 0 });
+    this.guests.set(id, { guest, tokens: 30, key: "", standing: 0, lost: -1 });
+  }
+
+  /** The line went dead, which is not the same as leaving. Keep the chair for a moment, and don't tell anybody. */
+  lost(id: string) {
+    const g = this.guests.get(id);
+    if (!g) return;
+    if (!g.key || this.table.seatOf(id) < 0) return this.onLeave(id);
+    g.guest = NOBODY;
+    g.lost = 0;
   }
 
   leave(id: string) {
@@ -57,8 +69,11 @@ export class Host {
     switch (a.t) {
       case "sit": {
         g.key = String(a.key ?? "").slice(0, 24);
-        // The old line may not know it is dead yet. The new one wins.
-        if (g.key) for (const [other, o] of [...this.guests]) if (other !== id && o.key === g.key) this.leave(other);
+        // The old line may not know it is dead yet. The new one takes over the chair, and nobody else notices.
+        if (g.key) for (const [other, o] of [...this.guests]) if (other !== id && o.key === g.key) {
+          t.handOver(other, id);
+          this.guests.delete(other);
+        }
         const seat = t.sit(id, clean(a.name), earned(a.epithet), ANIMALS.has(a.guest) ? a.guest : "cat", !!a.fresh, this.chairs.get(g.key) ?? -1);
         if (seat < 0) g.guest.say({ t: "full" });
         else {
@@ -100,8 +115,9 @@ export class Host {
     this.flush();
     for (const [id, g] of [...this.guests]) {
       g.standing = t.seatOf(id) < 0 ? g.standing + dt : 0;
-      if (g.standing > STANDING) {
-        g.standing = -Infinity;
+      if (g.lost >= 0) g.lost += dt;
+      if (g.standing > STANDING || g.lost > WARM) {
+        g.standing = g.lost = -Infinity;
         this.onLeave(id);
       }
     }

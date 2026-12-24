@@ -79,6 +79,9 @@ export class SoloLink implements Link {
   }
 }
 
+/** Seconds without a word from the server before we call it a dead line. It normally speaks twelve times a second. */
+const SILENCE = 4;
+
 /** A table on the server, shared with other people. */
 export class LiveLink implements Link {
   readonly live = true;
@@ -87,21 +90,26 @@ export class LiveLink implements Link {
   onLost = () => {};
   private readonly ws: WebSocket;
   private done = false;
+  /** Counted in frames, so a page that was asleep in the background gets a moment to catch up. */
+  private quiet = 0;
 
   private constructor(ws: WebSocket) {
     this.ws = ws;
     ws.binaryType = "arraybuffer";
     ws.onmessage = (e) => {
+      this.quiet = 0;
       if (typeof e.data === "string") this.onMsg(JSON.parse(e.data) as Msg);
       else {
         const t = decodeTick(e.data as ArrayBuffer);
         if (t) this.onTick(t);
       }
     };
-    ws.onclose = ws.onerror = () => {
-      if (!this.done) this.onLost();
-      this.done = true;
-    };
+    ws.onclose = ws.onerror = () => this.drop();
+  }
+  private drop() {
+    if (this.done) return;
+    this.done = true;
+    this.onLost();
   }
 
   /** Resolves once the line is open, or rejects within `patience` milliseconds. */
@@ -128,7 +136,12 @@ export class LiveLink implements Link {
   move(x: number, y: number, food: number) {
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(encodeMove(x, y, food));
   }
-  step() {}
+  /** A phone that changes from Wi-Fi to mobile data loses its line without being told. */
+  step(dt: number) {
+    if (this.done || (this.quiet += dt) < SILENCE) return;
+    this.drop();
+    this.ws.close(4000);
+  }
   close() {
     this.done = true;
     this.ws.close(1000);

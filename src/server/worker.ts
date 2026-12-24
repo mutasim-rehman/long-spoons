@@ -44,7 +44,7 @@ export class Table extends DurableObject<Env> {
     const id = crypto.randomUUID(), host = this.host;
     this.lines.set(id, ws);
     const send = (data: string | ArrayBuffer) => {
-      try { ws.send(data); } catch { this.gone(id); }
+      try { ws.send(data); } catch { this.lost(id); }
     };
     host.join(id, { say: (m: Msg) => send(JSON.stringify(m)), show: send });
     ws.addEventListener("message", (e) => {
@@ -58,8 +58,9 @@ export class Table extends DurableObject<Env> {
       }
       this.tell();
     });
-    ws.addEventListener("close", () => this.gone(id));
-    ws.addEventListener("error", () => this.gone(id));
+    // 1000 and 1001 mean that somebody left or closed the page. Anything else is a tunnel.
+    ws.addEventListener("close", (e) => (e.code === 1000 || e.code === 1001 ? this.gone(id) : this.lost(id)));
+    ws.addEventListener("error", () => this.lost(id));
     this.start();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -81,6 +82,10 @@ export class Table extends DurableObject<Env> {
       this.gone(id);
     };
     return host;
+  }
+  private lost(id: string) {
+    this.lines.delete(id);
+    this.host?.lost(id);
   }
   private gone(id: string) {
     this.lines.delete(id);

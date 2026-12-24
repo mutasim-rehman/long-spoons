@@ -106,8 +106,13 @@ class App {
       },
       friend: (id) => friends.add(id),
       bye: (why) => {
-        note(why === "asleep" ? "You nodded off, so a villager took your chair." : "That table is full.");
+        const news = why === "asleep" ? "You nodded off, so a villager took your chair." : "That table is full.";
+        note(news, why === "asleep" ? 1e5 : 3.2);
         this.go("/");
+        if (why !== "asleep") return;
+        // Whoever this is for is not looking. Leave it up until they are back.
+        const back = new AbortController();
+        for (const e of ["pointermove", "pointerdown", "keydown"]) addEventListener(e, () => { back.abort(); note(news, 4); }, { signal: back.signal });
       },
     });
     this.listen();
@@ -245,15 +250,15 @@ class App {
   /** The line dropped. Phones do this all the time, so quietly try to get the same chair back. */
   private async again() {
     const scene = this.scene;
-    note("Finding your chair again…", 9);
-    for (let i = 0; i < 6; i++) {
+    note("Finding your chair again…", 90);
+    for (let i = 0, end = performance.now() + 60_000; performance.now() < end; i++) {
       try {
         const link = await LiveLink.open(`/api/table/${this.table}`, 4000);
         if (scene !== this.scene) return link.close();
         this.take(link);
         return note("There you are.", 1.6);
       } catch {
-        await wait(600 * (i + 1));
+        await wait(Math.min(4000, 500 * (i + 1)));
       }
       if (scene !== this.scene) return;
     }
@@ -409,13 +414,13 @@ class App {
   }
 
   private frame(ms: number) {
+    // Asked for first, so that one bad frame can never be the last one.
+    requestAnimationFrame((t) => this.frame(t));
     const now = ms / 1000, dt = Math.min(0.05, Math.max(0.001, now - this.last));
     this.govern(now - this.last);
     this.last = now;
     const v = this.view, atDoor = this.door ? 1 : 0;
     v.veil = ease(v.veil, atDoor, 4, dt);
-    // Asked for first, so that one bad frame can never be the last one.
-    requestAnimationFrame((t) => this.frame(t));
     v.titled = ease(v.titled, atDoor, 5, dt);
     v.dim = this.rose.fade = ease(v.dim, this.fade, this.fade ? 6 : 11, dt);
     v.away = ease(v.away, this.leaving, 6, dt);

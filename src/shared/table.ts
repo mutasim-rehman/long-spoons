@@ -180,6 +180,11 @@ export class Table {
     return i;
   }
 
+  /** The same person, on a new line. */
+  handOver(from: string, to: string) {
+    const i = this.seatOf(from);
+    if (i >= 0) this.seats[i].id = to;
+  }
   leave(id: string) {
     const i = this.seatOf(id);
     if (i < 0) return;
@@ -252,13 +257,13 @@ export class Table {
     for (let i = 1; i < STRANGER; i++) for (let j = 0; j < i; j++) {
       const a = this.seats[i], b = this.seats[j], p = this.pair(i, j);
       if (a.who !== Who.PERSON && b.who !== Who.PERSON) continue;
+      // Villagers never start a toast. If one keeps bumping into a spoon that is only resting there, that is just clumsy.
+      if ([a, b].every((s) => s.who !== Who.PERSON || s.idle > 1)) continue;
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (d > 0.28) p.apart = true;
       if (d > 0.2 || !p.apart) continue;
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, food = a.food * 256 + b.food;
       const again = this.clock - p.at < 1.1 && Math.hypot(x - p.x, y - p.y) < 0.3 && food === p.food;
-      // Villagers never start a toast. If one keeps bumping into a spoon that is only resting there, that is just clumsy.
-      if ([a, b].every((s) => s.who !== Who.PERSON || s.idle > 1)) continue;
       Object.assign(p, { apart: false, taps: again ? p.taps + 1 : 1, at: this.clock, x, y, food });
       if (p.taps < TAPS || this.clock - p.toast < 2.5) continue;
       p.toast = this.clock;
