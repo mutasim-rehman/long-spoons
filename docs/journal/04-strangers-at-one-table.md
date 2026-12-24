@@ -11,6 +11,9 @@ If a phone loses its connection, the game quietly gets the same chair back.
 `scripts/party.ts` opens three real browsers, sits them at one table and checks that they
 all see the same supper: same names, same count of mouthfuls, everyone in their own chair.
 
+> **Correction, added later.** That check passed, and the live game was still broken. Nobody
+> could feed anybody. See [entry 08](08-the-night-nobody-could-move.md).
+
 ## Three wrong turns with the address
 
 **The first address did not always load.** The game was live on `workers.dev`, and simple
