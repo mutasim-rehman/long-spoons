@@ -56,7 +56,7 @@ await Promise.all(sizes.split(",").flatMap((size) => who.split(",").map((guest) 
     if (v.want !== 255 && (await given()).gave === before && (await r.peek()).faces[6].want !== v.want) beaten++;
   }
   p = await r.peek();
-  const { gave, other, dropped } = await given(), got = guest === "mouse" ? dropped : gave, ok = got >= Math.max(1, (tries - beaten) * 0.6);
+  const { gave, other, dropped } = await given(), got = guest === "mouse" ? dropped : gave, ok = got >= Math.max(beaten === tries ? 0 : 1, (tries - beaten) * 0.6);
   if (!ok || r.errors.length) bad++;
   console.log(`${ok ? "ok  " : "FAIL"} ${size} ${guest.padEnd(5)} ${String(tries).padStart(2)} tries, ${got} arrived${beaten ? `, beaten to it ${beaten} times` : ""}${other ? `, ${other} went to somebody else` : ""}${dropped && guest !== "mouse" ? `, ${dropped} spilled` : ""}, visitor ${Math.round(p.faces[6].full * 100)}% full${p.sated ? " and happy" : ""} ${r.errors.slice(0, 2).join(" | ")}`);
 }));
