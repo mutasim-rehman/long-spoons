@@ -21,6 +21,8 @@ const PLAIN = 0.13;
 export const TOGETHER = 1.7;
 /** Long enough to read the story twice. Skipped once everybody is ready. */
 const WINDOW_TIME = 40;
+/** A spoon has to travel this far to prove that its owner is awake. */
+const STIR = 0.15;
 /** This many taps make a toast. */
 const TAPS = 2;
 /** How often the Mouse finds the courage to come without being asked. */
@@ -48,7 +50,8 @@ interface Brain {
 export interface Seat {
   who: Who; id: string; name: string; epithet: string; guest: string;
   full: number; want: number; x: number; y: number; food: number;
-  idle: number; fresh: boolean; ready: boolean; sat: number; beg: number;
+  /** Where the spoon was when it last really went somewhere, and how long ago that is. */
+  hx: number; hy: number; idle: number; fresh: boolean; ready: boolean; sat: number; beg: number;
   /** When they last fed, thanked and spilled, so nobody can do it a hundred times a second. */
   last: number; bowed: number; slipped: number;
   gave: number[]; got: number[]; wrong: number; spilled: number; thanked: number; starved: number;
@@ -112,7 +115,7 @@ export class Table {
     const m = mouthOf(i);
     return {
       who: Who.EMPTY, id: "", name: "", epithet: "", guest: "cat", full: 0.6, want: NONE, x: m.x * 0.45, y: m.y * 0.45, food: NONE,
-      idle: 0, fresh: false, ready: false, sat: 0, beg: 0, last: -9, bowed: -9, slipped: -9, gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0),
+      hx: 9, hy: 9, idle: 0, fresh: false, ready: false, sat: 0, beg: 0, last: -9, bowed: -9, slipped: -9, gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0),
       wrong: 0, spilled: 0, thanked: 0, starved: 0, brain: null,
     };
   }
@@ -189,7 +192,8 @@ export class Table {
   move(i: number, x: number, y: number, food: number) {
     const s = this.seats[i];
     if (!s || s.who !== Who.PERSON || !Number.isFinite(x + y)) return;
-    if (Math.abs(x - s.x) + Math.abs(y - s.y) > 0.004 || food !== s.food) s.idle = 0;
+    // Awake means the spoon goes somewhere. A hungry hand trembles by itself, and a spoon left resting on the plates fills up as they turn.
+    if (Math.abs(x - s.hx) + Math.abs(y - s.hy) > STIR) Object.assign(s, { idle: 0, hx: x, hy: y });
     s.x = clamp(x, -2.4, 2.4);
     s.y = clamp(y, -2.4, 2.4);
     s.food = food < FOODS.length ? food : NONE;
@@ -253,6 +257,8 @@ export class Table {
       if (d > 0.2 || !p.apart) continue;
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, food = a.food * 256 + b.food;
       const again = this.clock - p.at < 1.1 && Math.hypot(x - p.x, y - p.y) < 0.3 && food === p.food;
+      // Villagers never start a toast. If one keeps bumping into a spoon that is only resting there, that is just clumsy.
+      if ([a, b].every((s) => s.who !== Who.PERSON || s.idle > 1)) continue;
       Object.assign(p, { apart: false, taps: again ? p.taps + 1 : 1, at: this.clock, x, y, food });
       if (p.taps < TAPS || this.clock - p.toast < 2.5) continue;
       p.toast = this.clock;

@@ -151,6 +151,8 @@ describe("after the window goes up", () => {
     const p = finish(["A", "B"]), t = p.host.table;
     p.host.act("A", { t: "ready" });
     p.run(2);
+      // A is asleep. The hand trembles from hunger, and the plates go round under the spoon and keep filling it.
+      p.host.bytes("A", encodeMove(0.2 + Math.sin(s * 5) * 0.03, 0.6 + Math.cos(s * 3) * 0.03, s % 8));
     expect(t.phase).toBe("window");
     p.host.act("B", { t: "ready" });
     p.run(2);
