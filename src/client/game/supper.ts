@@ -49,6 +49,7 @@ export class Supper {
   private saidNo = -1; private lateFor: { at: number; fn: () => void }[] = [];
   private now = 0;
   private snore = 0;
+  private readonly mouths = Array.from({ length: 7 }, () => ({ full: 0, open: 0, here: false, guest: false }));
   /** The one lesson. 0 pick up, 1 try to eat, 2 feed someone, 3 be fed, 4 done. */
   lesson = 4;
   private lessonAt = 0;
@@ -109,7 +110,14 @@ export class Supper {
         }
       });
     }
-    this.sound.mood(w, this.view.dawn, active);
+    for (let k = 0; k < 7; k++) {
+      const i = this.view.turn.seatAt(k), f = w.faces[i], m = this.mouths[k];
+      m.full = f.full;
+      m.open = this.view.actors[i].open;
+      m.here = f.who !== Who.EMPTY;
+      m.guest = i === STRANGER;
+    }
+    this.sound.mood(this.link ? w : null, active, this.mouths);
     if (show) this.view.draw(w, active ? this.hand : null, dt, now);
   }
 
