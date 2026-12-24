@@ -32,6 +32,10 @@ canvas#glass.out { visibility: hidden; }
 #say.on { opacity: 1; transform: none; }
 #say .news { font: 650 clamp(21px, 2.5vw, 34px) / 1.08 var(--display); letter-spacing: 0.01em; text-wrap: balance; }
 #say .hint { font: 600 clamp(16px, 1.5vw, 21px) / 1.2 var(--text); color: #ffe19a; margin-top: 3px; text-wrap: balance; }
+/* A phone held sideways: the words stand between the two guests furthest away. */
+.strip #say { top: calc(var(--edge) - 3px); padding: 0 calc(50% - var(--words)); }
+.strip #say .news { font-size: clamp(17px, 2.5vw, 21px); }
+.strip #say .hint { font-size: clamp(14px, 2vw, 16px); margin-top: 1px; }
 
 /* Pieces of glass you can press. */
 button, a.pane { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-decoration: none; }
@@ -76,6 +80,21 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
   #door .crowd { margin-top: 8px; }
   #door .shelf { margin-top: 8px; }
 }
+/* The same, with the browser's own bars in the way. */
+@media (max-height: 340px) and (min-width: 481px) {
+  #door .card { top: 50%; padding: 6px 14px 7px; }
+  #door .rule { font-size: 16px; margin-bottom: 3px; }
+  #door .me { margin-bottom: 7px; gap: 2px 8px; }
+  #door .pick button { width: 34px; height: 34px; }
+  #door .go { gap: 7px; }
+  #door .pane { font-size: 21px; }
+  #door .pane.small { font-size: 16px; }
+  #door .shelf { margin-top: 6px; }
+  #door .shelf button { width: 27px; height: 27px; }
+  #door .crowd { margin-top: 5px; font-size: 14px; }
+}
+/* What a keyboard leaves of a page: the name you are typing comes first. */
+@media (max-height: 225px) { #door .card { top: 2px; transform: translate(-50%, 0); } }
 /* A small phone held upright: everything a little closer together, so the title stays clear. */
 @media (max-height: 700px) and (max-width: 620px) {
   #door .card { padding: 11px 12px 10px; }
@@ -94,6 +113,7 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
 #tools svg { width: 22px; height: 22px; fill: none; stroke: var(--cream); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 #note { position: absolute; left: 50%; top: calc(var(--edge) + 58px); transform: translateX(-50%); background: rgb(5 7 20 / 0.92); border: 3px solid var(--lead); box-shadow: 0 0 0 1.5px rgb(247 201 72 / 0.45); border-radius: 8px; padding: 9px 18px 11px; font: 600 18px/1.25 var(--text); text-align: center; pointer-events: none; animation: rise 0.25s both; max-width: 88vw; }
+.strip #note { top: calc(var(--edge) - 2px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

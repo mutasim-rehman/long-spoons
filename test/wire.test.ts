@@ -39,6 +39,22 @@ describe("the bent table", () => {
       expect(b.y).toBeCloseTo(y, 1);
     }
   });
+  it("has a real table in every window, and on every phone nobody sits in anybody's lap", () => {
+    const wrong: string[] = [];
+    for (let w = 240; w <= 2000; w += 40) for (let h = 200; h <= 1400; h += 15) {
+      const L = new Layout(w, h, w / h < 0.9 ? 78 : 62, 14), { x, y } = L.table, near = Math.min(...L.seats.flatMap((a, i) => L.seats.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+      const inside = L.seats.every((s) => s.x > L.pane * 0.95 && s.x < w - L.pane * 0.95 && s.y > L.pane * 0.95 && s.y < h - L.pane * 0.95);
+      // Phones on their side start at 568 by 232, upright ones at 320 by 440. Those have to be good. Smaller windows only have to work.
+      const phone = w / h < 0.9 ? w >= 320 && h >= 440 : w >= 560 && h >= 230, good = Math.min(x, y) >= (phone ? 44 : 24) && (!phone || (near > L.pane * 1.85 && inside));
+      if (!good || !Number.isFinite(L.unit + L.toTable(w / 2 + 9, h / 2 + 9).x + L.toScreen(0.5, 0.5).y)) wrong.push(`${w}x${h} table ${x.toFixed(0)}x${y.toFixed(0)}, nearest ${(near / L.pane).toFixed(2)}, ${inside ? "inside" : "OUTSIDE"}`);
+    }
+    expect(wrong.slice(0, 12)).toEqual([]);
+  });
+  it.each([[640, 120], [400, 60], [1, 1], [120, 400], [0, 0]])("does not lose its head in a window of %i by %i", (w, h) => {
+    const L = new Layout(w, h, 62, 14), p = L.toScreen(0.4, 0.7), q = L.toTable(5, 9);
+    expect(Math.min(L.table.x, L.table.y, L.unit, L.pane)).toBeGreaterThan(0);
+    expect(Number.isFinite(p.x + p.y + q.x + q.y)).toBe(true);
+  });
   it.each(screens)("puts mouths on their panes, on screen and apart on a %s", (_, w, h) => {
     const L = new Layout(w, h, 40, 0);
     for (let k = 0; k < SEATS; k++) {

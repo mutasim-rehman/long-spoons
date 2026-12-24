@@ -1,15 +1,16 @@
 /**
- * Does anything stick out of the screen? Measures every button and every line of words, on every page, on seven phones.
- * 320 pixels is not only an old phone. It is also a new iPhone with large text.
- * Needs the game server. Usage: tsx scripts/edges.ts [url]
+ * Does anything stick out of the screen? Measures every button and every line of words, on every page, on nine phones.
+ * 320 pixels is not only an old phone. It is also a new iPhone with large text. And a phone held sideways loses up to
+ * eighty pixels to the browser's own bars.
+ * Needs the game server. Usage: tsx scripts/edges.ts [url] [WxH,WxH]
  */
 import { launch, Robot } from "./robot.ts";
 const home = process.argv[2] ?? "http://127.0.0.1:5173/", browser = await launch(), wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-const sizes: [number, number][] = [[320, 568], [360, 640], [390, 780], [568, 320], [640, 360], [667, 375], [780, 360]];
+const sizes = process.argv[3]?.split(",").map((s) => s.split("x").map(Number) as [number, number]) ?? [[320, 568], [360, 640], [390, 780], [568, 232], [640, 280], [640, 360], [667, 331], [740, 290], [780, 360]] as [number, number][];
 const list = (await fetch(new URL("/api/hall", home)).then((r) => r.json()).catch(() => null)) as { windows?: { id: string }[] } | { id: string }[] | null;
 const id = (Array.isArray(list) ? list : list?.windows)?.[0]?.id;
 let bad = 0;
-await Promise.all(sizes.map(async (size, n) => {
+const measure = async (size: [number, number], n: number) => {
   const out: string[] = [], r = new Robot({ name: "Wilhelmina B", touch: true, size });
   const look = async (page: string) => {
     const wrong = await r.page.evaluate(() => {
@@ -25,7 +26,11 @@ await Promise.all(sizes.map(async (size, n) => {
     out.push(wrong.length ? `FAIL ${page}: ${wrong.join(", ")}` : page);
   };
   await r.open(browser, new URL("/?rehearse=window&seed=11", home).href);
-  await wait(500);
+  // Somebody who has been here before has a row of friends on the door as well.
+  await r.page.evaluate(() => localStorage.setItem("fed", JSON.stringify({ moon: 2, wolf: 1, sun: 3 })));
+  await r.page.reload();
+  await r.page.waitForSelector("#door .pane");
+  await wait(700);
   await look("door");
   const p = (await r.page.locator("#door .pane").first().boundingBox())!;
   await r.page.touchscreen.tap(p.x + p.width / 2, p.y + p.height / 2);
@@ -45,7 +50,11 @@ await Promise.all(sizes.map(async (size, n) => {
   await look("supper");
   console.log(`${out.some((o) => o.startsWith("FAIL")) ? "FAIL" : "ok  "} ${size.join("x").padEnd(8)} ${out.join(", ")}`);
   if (r.errors.length) { bad++; console.log("     errors:", r.errors.slice(0, 3).join(" | ")); }
-}));
+  await r.page.context().close();
+};
+// Two groups, so that this measures the phones and not my computer.
+await Promise.all(sizes.slice(0, 5).map(measure));
+await Promise.all(sizes.slice(5).map((s, i) => measure(s, i + 5)));
 await browser.close();
 console.log(bad ? `${bad} problems` : "all good");
 process.exit(bad ? 1 : 0);

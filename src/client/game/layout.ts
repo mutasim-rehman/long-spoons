@@ -3,6 +3,9 @@ import { MOUTH_R, SEATS, seatAngle } from "../../shared/table.ts";
 
 export interface XY { x: number; y: number }
 
+/** A window lower than this is a strip: a phone held sideways, minus the browser's own bars. */
+const STRIP = 430;
+
 /**
  * Bends the round table to fit any screen.
  *
@@ -17,15 +20,22 @@ export class Layout {
   readonly table: { x: number; y: number };
   readonly seats: XY[];
   readonly portrait: boolean;
+  /** Wide and low. The words stand between the two guests furthest away, not above everybody. */
+  readonly strip: boolean;
+  /** How much room the words have on either side of the middle. */
+  readonly words: number;
   /** Rough pixels per unit of table space, for sizing. */
   readonly unit: number;
   private readonly bend: Float64Array;
   private readonly reach: Float64Array;
   private static readonly STEPS = 720;
 
-  constructor(readonly w: number, readonly h: number, top = 0, bottom = 0) {
+  /** `top` is kept free for words, `bottom` for the edge of the phone, and `corner` for the round buttons at the side. */
+  constructor(readonly w: number, readonly h: number, top = 0, bottom = 0, corner = 66) {
     const cx = w / 2;
     this.portrait = w / h < 0.9;
+    this.strip = !this.portrait && h < STRIP;
+    this.words = w / 2 - 72;
     let spots: [number, number][];
     if (this.portrait) {
       const r = (this.pane = clamp(Math.min(w * 0.137, (h - top - bottom) * 0.088), 34, 110));
@@ -42,6 +52,20 @@ export class Layout {
       const ty = (own - first) / 2 - r * 0.62;
       this.table = { x: w / 2 - r * 1.62 - 6, y: Math.min(ty, (w / 2 - r * 1.62) * 1.95) };
       this.centre = { x: cx, y: (own + first) / 2 - r * 0.06 };
+    } else if (this.strip) {
+      const wide = Math.min(w, h * 2.6);
+      const r = (this.pane = clamp(Math.min((h - bottom) * 0.118, wide * 0.06), 20, 110));
+      const own = h - bottom - r * 1.06 - 6, first = r * 1.3 + 8;
+      const side = clamp(w / 2 - corner - r, wide * 0.36, wide * 0.44), far = wide * 0.25;
+      spots = [
+        [0, own],
+        [wide * 0.26, own - r * 0.42],
+        [side, lerp(own, first, 0.55)],
+        [far, first],
+      ];
+      this.words = far - r - 10;
+      this.table = { x: side - r * 1.2, y: (own - first) / 2 - r * 0.74 };
+      this.centre = { x: cx, y: (own + first) / 2 - r * 0.02 };
     } else {
       const wide = Math.min(w, h * 1.95);
       const free = h - top - bottom;
@@ -62,6 +86,8 @@ export class Layout {
       const [x, y] = spots[m];
       return { x: cx + (k > SEATS / 2 ? -x : x), y };
     });
+    // However small the window, there is a table. Without one, some drawings would never end.
+    this.table = { x: Math.max(24, this.table.x), y: Math.max(24, this.table.y) };
     this.unit = Math.sqrt(this.table.x * this.table.y);
 
     const turn = new Array<number>(SEATS), dist = new Array<number>(SEATS);

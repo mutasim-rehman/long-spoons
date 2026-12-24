@@ -83,9 +83,9 @@ export class View {
   constructor(readonly R: Renderer) {}
 
   /** `top` and `bottom` are pixels kept clear for words. */
-  resize(w: number, h: number, dpr: number, top: number, bottom: number) {
+  resize(w: number, h: number, dpr: number, top: number, bottom: number, corner: number) {
     this.R.resize(w, h, dpr);
-    this.L = new Layout(w, h, top, bottom);
+    this.L = new Layout(w, h, top, bottom, corner);
     this.fine = 1;
     this.s = this.L.pane / 100;
     this.fs = Math.min(this.L.table.x, this.L.table.y) * 0.0046;

@@ -51,6 +51,9 @@ const says = {
   },
 };
 
+/** The size of the window, or of the smallest one we can draw. Some apps open a page before they have made room for it. */
+const room = (): [number, number] => [Math.max(240, innerWidth), Math.max(200, innerHeight)];
+
 class App {
   private readonly view: View;
   private readonly rose: Rose;
@@ -85,6 +88,8 @@ class App {
   /** What we say while we are looking for a chair. */
   private looking: HTMLElement | null = null;
   private slow = 0;
+  /** How many dots there are to a pixel, when the picture was last painted. */
+  private ratio = 0;
 
   constructor() {
     const R = new Renderer(canvas);
@@ -339,7 +344,7 @@ class App {
     this.show(n, you, true, { text: "Another night", go: () => { this.supper.ready(); this.ready.add(you); this.nudge(); } });
   }
   private show(n: NightRecord, you: number, mine: boolean, main: { text: string; go(): void }) {
-    const { plan, panel, tall } = planRose(innerWidth, innerHeight);
+    const { plan, panel, tall } = planRose(...room());
     this.story?.close();
     this.story = new Story(n, you, { after: calm.matches ? 0.4 : RAISING + 0.3, main, keep: () => void this.keepsake(n, you, mine), look: (k) => this.look(k) }, mine);
     this.rose.hang(n, plan, you, { done: calm.matches, ...(mine && !calm.matches && { from: (seat: number) => this.view.portrait(seat) }) });
@@ -418,15 +423,26 @@ class App {
 
   /* ------------------------------------------------------------------- frame */
 
+  /** Has the window really changed? Not if a keyboard squeezes the page while somebody types. Then the picture stays, and the keyboard covers part of it. */
+  private changed() {
+    const { L } = this.view, [w, h] = room(), typing = document.activeElement instanceof HTMLInputElement && w === L.w && h < L.h;
+    const fresh = !typing && (w !== L.w || h !== L.h || devicePixelRatio !== this.ratio);
+    if (!fresh) canvas.style.height = innerHeight < L.h ? `${L.h}px` : "";
+    return fresh;
+  }
   private resize() {
-    const w = innerWidth, h = innerHeight;
+    const [w, h] = room();
+    this.ratio = devicePixelRatio;
+    canvas.style.height = innerHeight < h ? `${h}px` : "";
     // Very large screens get slightly softer glass rather than a slow game.
     const dpr = Math.max(0.3, Math.min(devicePixelRatio, 2, Math.sqrt(3.4e6 / (w * h))) * this.pace.quality);
-    const bottom = 14 + (parseFloat(getComputedStyle(ui).paddingBottom) || 0);
-    const fit = () => this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, bottom);
+    const pad = getComputedStyle(ui), [bottom, left, right] = [pad.paddingBottom, pad.paddingLeft, pad.paddingRight].map((p) => parseFloat(p) || 0);
+    const fit = () => this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, 14 + bottom, 66 + Math.max(left, right));
     // The first time, nobody is at the table yet.
     if (this.supper) this.supper.reshape(fit);
     else fit();
+    document.body.classList.toggle("strip", this.view.L.strip);
+    document.body.style.setProperty("--words", `${Math.round(this.view.L.words)}px`);
     if (!this.story) return;
     const { plan, panel, tall } = planRose(w, h);
     this.rose.move(plan);
@@ -438,6 +454,7 @@ class App {
     addEventListener("resize", () => {
       clearTimeout(soon);
       soon = window.setTimeout(() => {
+        if (!this.changed()) return;
         this.pace.again();
         this.resize();
       }, 120);

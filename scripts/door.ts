@@ -1,6 +1,6 @@
 /**
- * The front door on a phone: people flip quickly through the animals, type names in other alphabets, and send the link
- * from inside other apps. Needs the game server. Usage: tsx scripts/door.ts [url]
+ * The front door on a phone: people flip quickly through the animals, type names in other alphabets, type them with the
+ * phone on its side, and send the link from inside other apps. Needs the game server. Usage: tsx scripts/door.ts [url]
  */
 import { launch, Robot } from "./robot.ts";
 type Rig = { copied?: string; asked?: string; old: boolean };
@@ -53,6 +53,26 @@ g = await invite(false);
 say(g.asked === link, `if even that is forbidden, it comes in a box to copy from: ${g.asked}`);
 say((await r.peek()).faces.some((f) => f.name === "さくら"), "and she sits at the table under her own name");
 say(!r.errors.length, `no errors ${r.errors.slice(0, 3).join(" | ")}`);
-await browser.close();
+
+// Inside other apps the keyboard squeezes the page. On a phone held sideways only a strip is left.
+await Promise.all(([[640, 360, 120], [740, 290, 90], [360, 640, 300]] as const).map(async ([w, h, strip]) => {
+  const s = new Robot({ name: "Pip", touch: true, size: [w, h] }), soon = <T>(p: Promise<T>) => Promise.race([p, wait(5000).then(() => null)]);
+  await s.open(browser, url);
+  await wait(600);
+  const size = () => s.page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>("#glass")!; return `${c.width}x${c.height}`; }), before = await size();
+  await s.page.evaluate(() => document.querySelector<HTMLInputElement>("#door input")!.focus());
+  await s.page.setViewportSize({ width: w, height: strip });
+  await wait(700);
+  const alive = await soon(s.peek());
+  if (!alive) return say(false, `${w}x${h}, keyboard open, ${strip} pixels left: the page is FROZEN`);
+  await s.page.keyboard.type("Wilma");
+  const field = (await s.page.locator("#door input").boundingBox())!, during = await size(), name = await s.page.locator("#door input").inputValue();
+  await s.shot(`door-typing-${w}`);
+  await s.page.setViewportSize({ width: w, height: h });
+  await wait(500);
+  const after = await soon(s.peek()), again = await size();
+  say(name === "Wilma" && field.y >= 0 && field.y + field.height <= strip && !!after && during === before && again === before && !s.errors.length, `${w}x${h}, keyboard open, ${strip} pixels left: the name ${name} can be seen ${field.y.toFixed(0)} pixels from the top, and the picture ${during === before && again === before ? "stays as it was" : "WAS PAINTED AGAIN"} ${s.errors.slice(0, 2).join(" | ")}`);
+}));
+await Promise.race([browser.close(), wait(4000)]);
 console.log(bad ? `${bad} problems` : "all good");
 process.exit(bad ? 1 : 0);
