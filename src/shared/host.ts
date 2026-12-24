@@ -12,7 +12,7 @@ export interface Guest {
   say(m: Msg): void;
   show(tick: ArrayBuffer): void;
 }
-interface Seated { guest: Guest; tokens: number }
+interface Seated { guest: Guest; tokens: number; key: string }
 
 /**
  * Runs one table for the people at it. The server and the browser both use this class,
@@ -21,6 +21,8 @@ interface Seated { guest: Guest; tokens: number }
 export class Host {
   readonly table: Table;
   readonly guests = new Map<string, Seated>();
+  /** Which chair each person had, in case they come back. */
+  private readonly chairs = new Map<string, number>();
   onNight: (r: NightRecord) => void = () => {};
   onLeave: (id: string) => void = () => {};
 
@@ -29,11 +31,15 @@ export class Host {
   }
 
   join(id: string, guest: Guest) {
-    this.guests.set(id, { guest, tokens: 30 });
+    this.guests.set(id, { guest, tokens: 30, key: "" });
   }
 
   leave(id: string) {
-    if (!this.guests.delete(id)) return;
+    const g = this.guests.get(id), seat = this.table.seatOf(id);
+    if (!g) return;
+    this.guests.delete(id);
+    if (g.key && seat >= 0) this.chairs.set(g.key, seat);
+    if (this.chairs.size > 60) this.chairs.clear();
     this.table.leave(id);
     this.flush();
   }
@@ -44,7 +50,10 @@ export class Host {
     const me = t.seatOf(id);
     switch (a.t) {
       case "sit": {
-        const seat = t.sit(id, clean(a.name), clean(a.epithet ?? "", 32), String(a.guest).slice(0, 12), !!a.fresh);
+        g.key = String(a.key ?? "").slice(0, 24);
+        // The old line may not know it is dead yet. The new one wins.
+        if (g.key) for (const [other, o] of [...this.guests]) if (other !== id && o.key === g.key) this.leave(other);
+        const seat = t.sit(id, clean(a.name), clean(a.epithet ?? "", 32), String(a.guest).slice(0, 12), !!a.fresh, this.chairs.get(g.key) ?? -1);
         if (seat < 0) g.guest.say({ t: "full" });
         else {
           this.flush(id);

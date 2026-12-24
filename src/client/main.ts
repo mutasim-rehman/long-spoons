@@ -39,6 +39,9 @@ class App {
   private last = 0;
   private quality = 1;
   private slow = 0;
+  /** The table you are at, for finding your way back. */
+  private table = "";
+  private readonly key = Math.random().toString(36).slice(2) + Date.now().toString(36);
   private code = location.pathname.match(/^\/t\/([a-z0-9]{3,12})$/i)?.[1]?.toLowerCase() ?? "";
 
   constructor() {
@@ -46,7 +49,10 @@ class App {
     this.view.dim = 0;
     this.resize();
     this.supper = new Supper(this.view, this.sound, says, {
-      seated: () => { this.fade = 1; },
+      seated: (w) => {
+        this.fade = 1;
+        this.table = w.code;
+      },
       begin: () => {},
       window: () => {},
       bye: (why) => {
@@ -155,16 +161,35 @@ class App {
     this.door = null;
     this.view.veil = this.view.titled = 0;
     const s = this.supper;
-    s.connect(link);
     s.lesson = keep.get("taught") ? 4 : 0;
-    link.onLost = () => {
-      note("Lost the table. Showing you back to the door.");
-      this.welcome();
-    };
-    link.send({ t: "sit", name: this.me.name, guest: this.me.guest, epithet: keep.get("epithet") ?? "", fresh: !keep.get("taught") });
+    this.take(link);
     this.demo = null;
     canvas.classList.add("eating");
     this.tools();
+  }
+
+  /** Take a chair at the other end of this line. */
+  private take(link: Link) {
+    this.supper.connect(link);
+    link.onLost = () => void this.again();
+    link.send({ t: "sit", name: this.me.name, guest: this.me.guest, epithet: keep.get("epithet") ?? "", fresh: !keep.get("taught"), key: this.key });
+  }
+  /** The line dropped. Phones do this all the time, so quietly try to get the same chair back. */
+  private async again() {
+    note("Finding your chair again…", 9);
+    for (let i = 0; i < 6 && !this.door; i++) {
+      try {
+        const link = await LiveLink.open(`/api/table/${this.table}`, 4000);
+        if (this.door) return link.close();
+        this.take(link);
+        return note("There you are.", 1.6);
+      } catch {
+        await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+      }
+    }
+    if (this.door) return;
+    note("We lost the table. Here is the door again.");
+    this.welcome();
   }
 
   private tools() {

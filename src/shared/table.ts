@@ -135,7 +135,7 @@ export class Table {
   }
 
   /** Someone takes a villager's chair. Returns the chair, or -1 if people fill them all. */
-  sit(id: string, name: string, epithet: string, guest: string, fresh: boolean): number {
+  sit(id: string, name: string, epithet: string, guest: string, fresh: boolean, prefer = -1): number {
     const had = this.seatOf(id);
     if (had >= 0) return had;
     const first = this.people === 0;
@@ -144,9 +144,10 @@ export class Table {
     // Sit across from company when there is some, so the first face you see is a real one.
     const others = this.seats.map((s, i) => (s.who === Who.PERSON ? i : -1)).filter((i) => i >= 0);
     const gap = (i: number) => Math.min(...others.map((o) => Math.min((i - o + SEATS) % SEATS, (o - i + SEATS) % SEATS)));
-    const i = others.length ? free.sort((a, b) => gap(b) - gap(a))[0] : pick(this.r, free);
+    const i = free.includes(prefer) ? prefer : others.length ? free.sort((a, b) => gap(b) - gap(a))[0] : pick(this.r, free);
     const old = this.seats[i];
     this.seats[i] = { ...this.blank(i), who: Who.PERSON, id, name, epithet, guest, fresh, sat: this.clock, full: fresh ? 0.34 : 0.55, x: old.x, y: old.y };
+    if (i === prefer) Object.assign(this.seats[i], { gave: old.gave, got: old.got, full: old.full });
     // Nobody's first sight of the game should be someone else's results.
     if (fresh && this.phase === "window") this.until = Math.min(this.until, this.clock + 7);
     if (first && this.phase !== "window") this.begin();

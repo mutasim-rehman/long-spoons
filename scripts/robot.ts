@@ -1,0 +1,93 @@
+/** A pretend person: opens the game in a real browser and plays it with a mouse, the way someone would. */
+import { type Browser, chromium, type Page } from "playwright-core";
+
+export interface Peek {
+  you: number; code: string; phase: string; stranger: string | null; sated: boolean; food: number; lesson: number; kingWaits: boolean; hour: number; night: number; mouthfuls: number; spilled: number; quality: number; fps: number; people: number; door: boolean;
+  spoon: { x: number; y: number }; dishes: { food: number; x: number; y: number }[];
+  faces: { seat: number; who: number; name: string; guest: string; full: number; want: number; food: number; x: number; y: number }[];
+}
+interface Options { name?: string; size?: [number, number]; dpr?: number; fresh?: boolean; touch?: boolean; pace?: number; log?: boolean }
+
+export const launch = () => chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required"] });
+const NONE = 255;
+
+export class Robot {
+  page!: Page;
+  hand = { x: 640, y: 500 };
+  fed: Record<string, number> = {};
+  errors: string[] = [];
+  constructor(readonly o: Options = {}) {}
+
+  async open(browser: Browser, url: string) {
+    const [w, h] = this.o.size ?? [1280, 720];
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: this.o.dpr ?? 1, hasTouch: !!this.o.touch, isMobile: !!this.o.touch });
+    this.page = await ctx.newPage();
+    this.hand = { x: w / 2, y: h * 0.7 };
+    this.page.on("console", (m) => {
+      if (m.type() === "error" || m.type() === "warning") this.errors.push(m.text().slice(0, 200));
+      if (this.o.log && m.type() !== "debug") console.log(`${this.o.name ?? ""} ${m.type()}: ${m.text().slice(0, 300)}`);
+    });
+    this.page.on("pageerror", (e) => {
+      this.errors.push(e.message);
+      console.log("ERROR", e.stack?.slice(0, 700));
+    });
+    const { name, fresh } = this.o;
+    await ctx.addInitScript(([n, f]) => {
+      if (n) localStorage.setItem("name", n as string);
+      if (!f) localStorage.setItem("taught", "1");
+    }, [name, fresh] as const);
+    await this.page.goto(url);
+    await this.page.waitForSelector("#door .pane", { timeout: 15000 });
+  }
+  peek() {
+    return this.page.evaluate(() => (window as unknown as { longspoons: { peek(): unknown } }).longspoons.peek()) as Promise<Peek>;
+  }
+  async sit(button = 0) {
+    await this.page.waitForTimeout(300);
+    await this.page.locator("#door .pane").nth(button).click();
+    await this.page.waitForFunction(() => (window as unknown as { longspoons: { peek(): { you: number } } }).longspoons.peek().you >= 0, undefined, { timeout: 15000 });
+  }
+  async shot(name: string) {
+    await this.page.screenshot({ path: `shots/${name}.png` });
+  }
+
+  private async reach(to: (p: Peek) => { x: number; y: number }, ms: number) {
+    const from = { ...this.hand }, n = Math.max(6, Math.round((ms * (this.o.pace ?? 1)) / 30));
+    let goal = to(await this.peek());
+    for (let i = 1; i <= n; i++) {
+      const u = i / n, k = u ** 3 * (10 - 15 * u + 6 * u * u);
+      if (i % 8 === 0) goal = to(await this.peek());
+      this.hand = { x: from.x + (goal.x - from.x) * k + (Math.random() - 0.5) * 2, y: from.y + (goal.y - from.y) * k + (Math.random() - 0.5) * 2 };
+      await this.page.mouse.move(this.hand.x, this.hand.y);
+      await this.page.waitForTimeout(14);
+    }
+  }
+  /** One decision and one movement. */
+  async turn() {
+    const p = await this.peek();
+    if (p.phase !== "supper" || p.you < 0) return void (await this.page.waitForTimeout(250));
+    const others = p.faces.filter((f) => f.seat !== p.you && f.who && (f.seat === 6 ? !p.sated && !(f.guest === "king" && f.want === NONE) : f.full < 0.9 && !p.kingWaits));
+    const need = (f: Peek["faces"][0]) => (f.seat === 6 ? 0.42 : f.full) + (p.food !== NONE && f.want === p.food ? -0.35 : 0);
+    const target = others.sort((a, b) => need(a) - need(b))[0];
+    if (!target) return void (await this.page.waitForTimeout(200));
+    const self = p.lesson === 1;
+    if (p.food === NONE) {
+      const want = target.want === NONE ? p.dishes[0].food : target.want;
+      const near = p.dishes.map((d, i) => ({ ...d, i })).filter((d) => d.food === want).sort((a, b) => Math.hypot(a.x - this.hand.x, a.y - this.hand.y) - Math.hypot(b.x - this.hand.x, b.y - this.hand.y))[0] ?? { i: 0 };
+      await this.reach((q) => q.dishes[near.i], 600);
+      await this.page.waitForTimeout(200);
+      return;
+    }
+    const seat = self ? p.you : target.seat;
+    await this.reach((q) => q.faces[seat], 900);
+    if (target.guest === "baby" && !self) for (let i = 0; i < 6; i++) {
+      await this.page.mouse.move(this.hand.x + (i % 2 ? 45 : -45), this.hand.y, { steps: 4 });
+      await this.page.waitForTimeout(50);
+    }
+    await this.page.waitForTimeout(self ? 1000 : 240);
+    this.fed[target.guest] = (this.fed[target.guest] ?? 0) + 1;
+  }
+  async playUntil(end: number) {
+    while (Date.now() < end) await this.turn();
+  }
+}

@@ -64,7 +64,7 @@ export type Msg =
 
 /** From one guest to the table. */
 export type Act =
-  | { t: "sit"; name: string; epithet?: string; guest: string; fresh: boolean }
+  | { t: "sit"; name: string; epithet?: string; guest: string; fresh: boolean; /** Lets you back into your own chair if the line drops. */ key?: string }
   | { t: "stand" }
   | { t: "feed"; to: number; food: number; wiggle: boolean }
   | { t: "spill"; food: number; x: number; y: number }
