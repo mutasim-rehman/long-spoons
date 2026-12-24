@@ -154,10 +154,11 @@ npx tsx scripts/stage.ts --server "party" "comings"
 | `party` | Three browsers at one table all see the same supper. |
 | `hands` | Six kinds of newcomer get through the lesson: with a mouse, with a keyboard, and with a finger that taps, steers the spoon, drags the food itself or holds the phone sideways. |
 | `fingers` | Somebody who only watches their own finger can please all nine visitors. |
+| `door` | Quick taps, names in other alphabets, and sending the link from inside another app. |
 | `comings` | Friends' links, dropped lines, tunnels, full tables and people who fall asleep. |
 | `blackout` | The game survives when a phone takes its picture away. |
 | `pace` | How smoothly it runs, on a good graphics card, a weak one or none. |
-| `engines` | It works in the engines behind Safari and Firefox. |
+| `engines` | It works in the engines behind Safari and Firefox, and in Safari's with a finger too. |
 | `balance`, `clinks` | Hundreds of pretend nights: is it too hard, and does anything happen by accident? |
 | `visitors`, `window`, `hall`, `shelf` | Photographs, for looking at. Numbers have fooled me before. |
 

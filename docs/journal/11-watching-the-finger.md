@@ -52,4 +52,19 @@ had never tried it.
 I also expected the Baby to be impossible for somebody who watches their finger, and was ready to
 write code for it. I measured first. All nine visitors were fine.
 
+## The same question at the front door
+
+It had worked so well that I asked it again: what would a person do here that my robots don't?
+
+- **Flip quickly through the animals.** An iPhone takes two quick taps for a wish to zoom in, and
+  then the page stays zoomed.
+- **Type a name in Japanese.** Enter first confirms the word. The game took it for "sit down"
+  while people were still typing. Chinese and Korean have the same habit.
+- **Send the link from inside another app.** Sharing and copying are often forbidden there. The
+  link flashed up for four seconds as text that nobody could select.
+- **Tap, then press again and drag.** On an iPhone that brings up a magnifying glass.
+
+These are fixed as well. Two of them only happen on an iPhone, and I have none. I used the usual
+cures and checked that they break nothing, but nobody has confirmed them on a real phone.
+
 **The lesson:** a robot that plays like its maker only proves that its maker can play.
