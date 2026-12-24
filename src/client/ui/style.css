@@ -16,6 +16,10 @@ html, body { height: 100%; background: var(--night); color: var(--cream); font-f
 body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 canvas#glass { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 canvas#glass.eating { cursor: none; }
+/* The browser took the picture away. Better nothing than a broken-image sign. */
+canvas#glass.out { visibility: hidden; }
+/* Never seen, only measured: where the notch and the home bar are. */
+#ui { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .plain { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 2rem; font-size: 1.3rem; }
 [hidden] { display: none !important; }
 
@@ -54,6 +58,12 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
 #door .go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; }
 #door .crowd { margin-top: 12px; font-size: 16px; color: #c3bca4; min-height: 1.3em; }
 #door .crowd a { color: var(--gold); }
+/* A phone held sideways: the title stands on the left, the card on the right. */
+@media (max-height: 519px) and (min-width: 621px) {
+  #door .card { left: 72%; top: 50%; width: min(47vw, 430px); padding: 12px 14px 11px; }
+  #door .me { margin-bottom: 10px; }
+  #door .crowd { margin-top: 8px; }
+}
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 /* Small tools in the corner. */
@@ -62,7 +72,7 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
 #tools button:hover { opacity: 1; filter: brightness(1.35); }
 #tools svg { width: 22px; height: 22px; fill: none; stroke: var(--cream); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-#note { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); background: rgb(5 7 20 / 0.92); border: 3px solid var(--lead); box-shadow: 0 0 0 1.5px rgb(247 201 72 / 0.45); border-radius: 8px; padding: 9px 18px 11px; font: 600 18px/1.25 var(--text); text-align: center; pointer-events: none; animation: rise 0.25s both; max-width: 88vw; }
+#note { position: absolute; left: 50%; top: calc(var(--edge) + 58px); transform: translateX(-50%); background: rgb(5 7 20 / 0.92); border: 3px solid var(--lead); box-shadow: 0 0 0 1.5px rgb(247 201 72 / 0.45); border-radius: 8px; padding: 9px 18px 11px; font: 600 18px/1.25 var(--text); text-align: center; pointer-events: none; animation: rise 0.25s both; max-width: 88vw; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

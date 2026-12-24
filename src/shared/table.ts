@@ -57,6 +57,8 @@ const VILLAGERS: [string, string][] = [
 
 export class Table {
   phase: Phase = "idle";
+  /** What was going on when the last person left. */
+  private paused: Phase | null = null;
   clock = 0;
   spin = 0;
   light = 0.4;
@@ -151,8 +153,11 @@ export class Table {
     if (i === prefer) Object.assign(this.seats[i], { gave: old.gave, got: old.got, full: old.full });
     // Nobody's first sight of the game should be someone else's results.
     if (fresh && this.phase === "window") this.until = Math.min(this.until, this.clock + 7);
-    if (first && this.phase !== "window") this.begin();
+    // Somebody who was alone and dropped out comes back to the same night, exactly where it stopped.
+    if (i === prefer && this.paused) this.phase = this.paused;
+    if (first && this.phase === "idle") this.begin();
     else this.seats[i].want = this.crave(i);
+    this.paused = null;
     this.tell(i);
     return i;
   }
@@ -161,7 +166,9 @@ export class Table {
     const i = this.seatOf(id);
     if (i < 0) return;
     this.villager(i);
-    if (!this.people) this.phase = "idle";
+    if (this.people) return;
+    this.paused = this.phase;
+    this.phase = "idle";
   }
 
   move(i: number, x: number, y: number, food: number) {
@@ -283,8 +290,9 @@ export class Table {
   }
 
   step(dt: number) {
-    this.clock += dt;
+    // An empty table waits. The night picks up where it stopped if somebody comes back.
     if (this.phase === "idle") return;
+    this.clock += dt;
     if (this.phase === "window") {
       if (this.clock >= this.until) this.begin();
       return;

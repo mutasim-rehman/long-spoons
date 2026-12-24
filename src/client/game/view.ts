@@ -7,7 +7,7 @@ import { FOOD_ART, drawBowl, drawFist, drawGlow, drawShade, drawShaft, drawSleev
 import { paintGround, PANE } from "../glass/ground.ts";
 import { artOf, drawLid, drawLips, drawPupil, type Pupil } from "../glass/guests.ts";
 import { CHAIRS } from "../glass/palette.ts";
-import { drawTitle, TITLE } from "../glass/title.ts";
+import { drawTitle, planTitle, type TitlePlan } from "../glass/title.ts";
 import { drawChair, drawClock, drawFinial, drawHeart, drawMedal, drawMouse, drawPlate, drawRing, drawRodShade, drawScroll, drawStreak, drawWords, TEXT } from "../glass/props.ts";
 import type { Fx, Renderer, Sky, Sprite } from "../gl/renderer.ts";
 import { Layout, type XY } from "./layout.ts";
@@ -65,9 +65,7 @@ export class View {
   private painted = "";
   private readonly measure = document.createElement("canvas").getContext("2d")!;
 
-  constructor(readonly R: Renderer) {
-    R.onRestore = () => this.refresh();
-  }
+  constructor(readonly R: Renderer) {}
 
   /** `top` and `bottom` are pixels kept clear for words. */
   resize(w: number, h: number, dpr: number, top: number, bottom: number) {
@@ -157,14 +155,26 @@ export class View {
     return n;
   }
 
+  private titlePlan: Record<"wide" | "tall", TitlePlan | null> = { wide: null, tall: null };
+  /** On a phone held sideways the title stands beside the card instead of above it. */
+  private get aside() { return this.L.w > 620 && this.L.h < 520; }
+  /** Is this chair behind the title? Those stay empty until you sit down. */
+  private covered(slot: number) { return this.titled > 0.4 && slot > (this.aside ? 1 : 2) && slot < (this.aside ? 6 : 5); }
   private title(t: number) {
-    const { w, h } = this.L, tall = w / h < 0.9, box = tall ? TITLE.tall : TITLE.wide;
-    const k = Math.min((w * 0.94) / box.w, (h * (tall ? 0.3 : 0.36)) / box.h), key = "title";
+    const { R, L: { w, h }, titled: a, aside } = this, tall = w / h < 0.9, form = tall || aside ? "tall" : "wide";
+    const plan = (this.titlePlan[form] ??= planTitle(this.measure, form === "tall"));
+    const k = Math.min((w * (aside ? 0.42 : tall ? 0.95 : 0.84)) / plan.w, (h * (aside ? 0.86 : tall ? 0.29 : 0.31)) / plan.h), key = "title";
     let n = this.notes.get(key);
-    if (!n) this.notes.set(key, (n = this.bake(box.w, box.h, box.w / 2, box.h / 2, Math.min(k * this.R.dpr, 1.6), 12, (g) => drawTitle(g, tall))));
-    const y = tall ? h * 0.225 : h * 0.29, glow = 0.94 + 0.06 * Math.sin(t * 1.3), a = this.titled;
-    this.R.sprite(this.kit.shade, w / 2, y, (box.w * k) / 92, { sy: 0.5, alpha: a });
-    this.R.sprite(n, w / 2, y + (1 - a) * -14, k, { light: 0.55, warm: 0.72 * glow, alpha: a });
+    if (!n) this.notes.set(key, (n = this.bake(plan.w, plan.h, plan.w / 2, plan.h / 2, Math.min(k * R.dpr, 1.6), 12, (g) => drawTitle(g, plan))));
+    const x = w * (aside ? 0.265 : 0.5), y = h * (aside ? 0.44 : tall ? 0.215 : 0.275) + (1 - a) * -14, glow = 0.94 + 0.06 * Math.sin(t * 1.3);
+    R.sprite(this.kit.shade, x, y, (plan.w * k) / 92, { sy: form === "tall" ? 0.8 : 0.5, alpha: a });
+    // The handles go down behind the card, or off the screen, and cross on the way.
+    const fs = k * 1.18;
+    plan.bowls.forEach((b, i) => {
+      const long = ((aside ? h + 30 : h * 0.56) - y - b.y * k) / Math.cos(b.lean), turn = Math.PI / 2 + b.lean, ux = Math.cos(turn), uy = Math.sin(turn), bx = x + b.x * k, by = y + b.y * k;
+      for (let q = 46 * k; q < long; q += 63 * fs) R.sprite(this.kit.shaft, bx + ux * q, by + uy * q, fs, { turn, tint: SPOONS[i ? 2 : 0], light: 0.6, warm: 0.6 * glow, alpha: a });
+    });
+    R.sprite(n, x, y, k, { light: 0.55, warm: 0.72 * glow, alpha: a });
   }
 
   /* --------------------------------------------------------------- geometry */
@@ -234,7 +244,7 @@ export class View {
     w.faces.forEach((f, i) => {
       const a = actors[i], slot = this.turn.slot(i), seat = L.seats[slot], m = this.mouth(i, f.guest);
       const here = f.who ? 1 : 0;
-      a.here = here ? ease(a.here, 1, 5, dt) : 0;
+      a.here = here ? ease(a.here, this.covered(slot) ? 0 : 1, 5, dt) : 0;
       if (!here) return;
       // Whose spoon is nearest, and would I eat what is on it?
       let near = 1e9, look: XY | null = null, lookD = 1e9;
@@ -334,7 +344,7 @@ export class View {
   }
   private holds(w: World, i: number) {
     const who = w.faces[i].who;
-    return w.phase === "supper" && (who === Who.PERSON || who === Who.VILLAGER);
+    return w.phase === "supper" && (who === Who.PERSON || who === Who.VILLAGER) && this.actors[i].here > 0.4;
   }
 
   private weather(w: World, dt: number) {
@@ -359,7 +369,7 @@ export class View {
     return { x: p.x, y: p.y, s: this.s * (slot ? 1 : 1.06) };
   }
   /** The two guests behind the title are dimmed most of all. */
-  private veiled(slot: number) { return slot === 0 ? 1 : 1 - this.veil * (slot === 3 || slot === 4 ? 0.8 : 0.6); }
+  private veiled(slot: number) { return slot === 0 ? 1 : 1 - this.veil * (slot === 3 || slot === 4 ? 0.9 : 0.6); }
   private cold(f: number) { return lerp(0.3, 0.46, f) + this.dawn * 0.45; }
   private hot(f: number) { return f * f * 0.95 * (1 - this.dawn * 0.45); }
 
@@ -414,6 +424,7 @@ export class View {
     const c = this.costume(i, f.guest), { art } = c;
     this.skins[i] = c.tint;
     const lit = this.lit(w, i), pop = a.here < 0.98 ? a.here * (1 + 0.6 * (1 - a.here)) : 1;
+    if (pop < 0.02) return;
     const alpha = f.guest === "ghost" ? lerp(0.42, 0.96, f.full) : 1, look: Fx = { ...lit, alpha };
     const hop = Math.sin(a.hop * Math.PI) * 9 * s, breath = Math.sin(t * 1.9 + i * 1.7);
     if (a.flash > 0.03) R.sprite(kit.glow, x, y, s * 2.7, { add: true, light: a.flash * 0.16, tint: [1, 0.72, 0.36] });

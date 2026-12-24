@@ -13,22 +13,26 @@ export interface Env {
 
 /** Six eat. A few more may stand and watch while they wait. */
 const ROOM = 12;
+/** How long an empty table stays laid, in case whoever was there only went through a tunnel. */
+const LAID = 120_000;
 const door = (env: Env) => env.DOOR.get(env.DOOR.idFromName("door"));
 const hall = (env: Env) => env.HALL.get(env.HALL.idFromName("hall"));
 
 /**
  * One table. Wakes up when somebody sits down, runs the supper twelve times a second,
- * and goes back to sleep when the last person leaves.
+ * and stops the clock when the last person leaves.
  */
 export class Table extends DurableObject<Env> {
   private host: Host | null = null;
   private name = "";
   private timer: ReturnType<typeof setInterval> | null = null;
   private last = 0;
+  private left = 0;
   private told = { people: -1, at: 0 };
 
   override async fetch(req: Request): Promise<Response> {
     this.name = req.headers.get("x-table") ?? "table";
+    if (this.host && !this.host.guests.size && Date.now() - this.left > LAID) this.host = null;
     this.host ??= this.open();
     if (this.host.guests.size >= ROOM) return new Response("The room is full", { status: 503 });
     const { 0: client, 1: ws } = new WebSocketPair();
@@ -65,7 +69,7 @@ export class Table extends DurableObject<Env> {
     if (this.host?.guests.size) return;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    this.host = null;
+    this.left = Date.now();
   }
   private start() {
     if (this.timer) return;

@@ -31,6 +31,22 @@ describe("a table with company", () => {
     p.come("B", {}, "B2");
     expect(p.seat("B2")).toBe(mine);
   });
+  test("waits for someone who was alone and dropped out", () => {
+    const p = party(["A"]), t = p.host.table, mine = p.seat("A");
+    p.run(40);
+    const { clock, hour } = t, record = [...t.seats[mine].got];
+    expect(hour).toBe(1);
+    p.host.leave("A");
+    p.run(20);
+    p.come("A", {}, "A2");
+    expect([p.seat("A2"), t.phase, t.hour]).toEqual([mine, "supper", 1]);
+    expect(t.clock - clock).toBeLessThan(0.1);
+    expect(t.seats[mine].got).toEqual(record);
+    // But somebody new starts a new night.
+    p.host.leave("A2");
+    p.come("B");
+    expect([t.phase, t.hour]).toEqual(["supper", 0]);
+  });
   test("lets a new line replace a dead one", () => {
     const p = party(["A", "B"]), mine = p.seat("B");
     p.come("B", {}, "B2");

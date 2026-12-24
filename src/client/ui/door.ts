@@ -2,7 +2,8 @@ import { NAME } from "../../shared/names.ts";
 import { artOf, GUEST_IDS } from "../glass/guests.ts";
 import { h, keep } from "./dom.ts";
 
-const NAMES = ["Maud", "Osric", "Hilda", "Wilf", "Agnes", "Bram", "Etta", "Tibb", "Runa", "Gil", "Ysolde", "Pip", "Ines", "Kofi", "Mei", "Idris", "Ravi", "Zaynab", "Odo", "Nan"];
+/** For people who would rather not think of a name. All from the spice shelf, so nobody is mistaken for a villager. */
+const NAMES = ["Basil", "Clove", "Sorrel", "Nutmeg", "Juniper", "Saffron", "Fennel", "Quince", "Caraway", "Ginger", "Bramble", "Tansy", "Borage", "Damson", "Anise", "Medlar", "Dill", "Sumac"];
 const any = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
 
 export interface Me { name: string; guest: string }

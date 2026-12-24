@@ -29,8 +29,22 @@ export const keep = {
   },
 };
 
+/** Notes to ourselves for after a reload. Read once, then forgotten. */
+export const errand = {
+  leave(v: unknown) {
+    try { sessionStorage.setItem("errand", JSON.stringify(v)); } catch { /* private window */ }
+  },
+  fetch<T>(): T | null {
+    try {
+      const v = sessionStorage.getItem("errand");
+      sessionStorage.removeItem("errand");
+      return v ? (JSON.parse(v) as T) : null;
+    } catch { return null; }
+  },
+};
+
 let gone = 0;
-/** A short message near the bottom of the screen. */
+/** A short message near the top of the screen. */
 export function note(text: string, seconds = 3.2) {
   document.getElementById("note")?.remove();
   document.body.append(h("div", { id: "note", role: "status" }, text));

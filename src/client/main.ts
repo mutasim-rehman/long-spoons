@@ -11,13 +11,15 @@ import { picture } from "./rose/picture.ts";
 import { RAISING, Rose } from "./rose/rose.ts";
 import { planRose, Story } from "./rose/story.ts";
 import { Door, recall } from "./ui/door.ts";
-import { h, keep, note, svg } from "./ui/dom.ts";
+import { errand, h, keep, note, svg } from "./ui/dom.ts";
 import { Hall } from "./ui/hall.ts";
 import { shareLink, sharePicture } from "./ui/share.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#glass")!;
 const ui = document.querySelector<HTMLElement>("#ui")!;
 const saying = document.querySelector<HTMLElement>("#say")!;
+/** What to remember when the picture is lost for good and the page has to start again. */
+interface Rescue { table: string; key: string; at: number; tries: number }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** News and hints, in words, above the window. */
@@ -58,17 +60,28 @@ class App {
   private slow = 0;
   /** The table you are at, for finding your way back. */
   private table = "";
-  private readonly key = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  private key = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  private rescue = 0;
+  private tries = 0;
   /** A friend's table, if you came by an invitation. */
   private code = "";
 
   constructor() {
     const R = new Renderer(canvas);
+    R.onLost = () => this.blackout();
+    R.onRestore = () => {
+      clearTimeout(this.rescue);
+      canvas.classList.remove("out");
+      this.resize();
+    };
     this.view = new View(R);
     this.rose = new Rose(R);
     this.rose.onPane = (k, along) => this.sound.pane(k, along);
     this.rose.onSun = () => this.sound.sunrise(this.rose.fedSun);
     this.view.dim = 0;
+    this.view.veil = this.view.titled = 1;
+    const before = errand.fetch<Rescue>(), rescued = before && Date.now() - before.at < 60_000 ? before : null;
+    if (rescued) Object.assign(this, { key: rescued.key, tries: rescued.tries, quality: 0.7 });
     this.resize();
     this.supper = new Supper(this.view, this.sound, says, {
       seated: (w) => {
@@ -97,7 +110,22 @@ class App {
     });
     this.listen();
     this.route();
+    if (rescued?.table && this.door) {
+      this.code = rescued.table;
+      void this.sit(false);
+    }
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** The browser took the picture away. If it is not given back in a few seconds, start again, more modestly, in the same chair. */
+  private blackout() {
+    canvas.classList.add("out");
+    clearTimeout(this.rescue);
+    this.rescue = window.setTimeout(() => {
+      if (this.tries > 1) return void ui.replaceChildren(h("p", { class: "plain" }, "This device has run out of room for the picture. Close a few other tabs, then load this page again."));
+      errand.leave({ table: this.live && this.supper.playing ? this.table : "", key: this.key, at: Date.now(), tries: this.tries + 1 } satisfies Rescue);
+      location.reload();
+    }, 3500);
   }
 
   /* ------------------------------------------------------------------ places */
@@ -318,7 +346,7 @@ class App {
     ui.append(h("div", { id: "tools" },
       seated && this.live && h("button", { "aria-label": "Invite somebody", title: "Invite somebody", onclick: () => void this.invite() }, svg('<path d="M10 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8M3 20c.6-4 3.4-6 7-6 1.5 0 2.8.4 4 1M18 13v7M14.5 16.5h7"/>')),
       sound,
-      seated && h("button", { "aria-label": "Leave the table", title: "Leave the table", onclick: () => { this.code = ""; this.go("/"); this.welcome(); } }, svg('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"/>'))));
+      seated && h("button", { "aria-label": "Leave the table", title: "Leave the table", onclick: () => this.go("/") }, svg('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"/>'))));
   }
   private invite() {
     return shareLink(`${location.origin}/t/${this.table}`, "Come and eat with me. The spoons are too long.", "Link copied. Send it to somebody hungry.");
@@ -330,7 +358,7 @@ class App {
     const w = innerWidth, h = innerHeight;
     // Very large screens get slightly softer glass rather than a slow game.
     const dpr = Math.max(0.6, Math.min(devicePixelRatio, 2, Math.sqrt(3.4e6 / (w * h))) * this.quality);
-    this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, 4);
+    this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, 14 + (parseFloat(getComputedStyle(ui).paddingBottom) || 0));
     if (!this.story) return;
     const { plan, panel, tall } = planRose(w, h);
     this.rose.move(plan);

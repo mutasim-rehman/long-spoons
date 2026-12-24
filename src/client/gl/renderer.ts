@@ -46,6 +46,8 @@ export class Renderer {
   wiped = 0;
   /** Which still picture is behind everything: the table or the finished window. */
   scene = 0;
+  /** Phones that run short of memory take the picture away, and sometimes give it back. Everything has to be painted again. */
+  onLost: () => void = () => {};
   onRestore: () => void = () => {};
 
   private hdr = true;
@@ -53,12 +55,12 @@ export class Renderer {
   private raysP!: Program; private final!: Program;
   private noise!: WebGLTexture;
   private readonly grounds: ([WebGLTexture, WebGLTexture] | null)[] = [null, null];
-  private lit!: Target; private chain: Target[] = []; private rays!: Target;
+  private lit!: Target; private chain: Target[] = []; private rays!: Target; private targets: Target[] = [];
   private fullVao!: WebGLVertexArrayObject; private spriteVao!: WebGLVertexArrayObject;
   private vbo!: WebGLBuffer;
   private verts = new Float32Array(MAX_QUADS * 4 * FLOATS);
   private quads = 0;
-  private atlasTex!: [WebGLTexture, WebGLTexture];
+  private atlasTex: [WebGLTexture, WebGLTexture] | null = null;
   private shelf = { x: 0, y: 0, h: 0 };
   private scratch: [Ctx, Ctx];
 
@@ -73,10 +75,16 @@ export class Renderer {
     };
     this.scratch = [make(), make()];
     this.setup();
-    canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      // What was on the card is gone, so there is nothing left to throw away.
+      this.grounds.fill(null);
+      this.atlasTex = null;
+      this.targets = [];
+      this.onLost();
+    });
     canvas.addEventListener("webglcontextrestored", () => {
       this.setup();
-      this.resize(this.width, this.height, this.dpr);
       this.onRestore();
     });
   }
@@ -130,11 +138,12 @@ export class Renderer {
     const ph = Math.max(1, Math.round(h * dpr));
     this.canvas.width = pw;
     this.canvas.height = ph;
-    for (const t of [this.lit, this.rays, ...this.chain]) if (t) this.drop(t);
+    for (const t of this.targets) this.drop(t);
     this.lit = this.target(pw, ph);
     this.chain = [];
     for (let i = 0, cw = pw >> 1, ch = ph >> 1; i < 5 && cw > 4 && ch > 4; i++, cw >>= 1, ch >>= 1) this.chain.push(this.target(cw, ch));
     this.rays = this.target(Math.max(1, pw >> 2), Math.max(1, ph >> 2));
+    this.targets = [this.lit, this.rays, ...this.chain];
   }
 
   /* ---------------------------------------------------------------- art in */
@@ -181,7 +190,7 @@ export class Renderer {
     const gl = this.gl;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     pair.forEach((c, i) => {
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTex[i]);
+      gl.bindTexture(gl.TEXTURE_2D, this.atlasTex![i]);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, s.x, s.y, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas as HTMLCanvasElement);
     });
     const out = {
@@ -245,7 +254,7 @@ export class Renderer {
   /** Light everything drawn since `begin` and put it on screen. */
   end(sky: Sky) {
     const gl = this.gl;
-    if (gl.isContextLost()) return;
+    if (gl.isContextLost() || !this.atlasTex) return;
     const pw = this.canvas.width, ph = this.canvas.height;
     gl.disable(gl.BLEND);
     this.into(this.lit);

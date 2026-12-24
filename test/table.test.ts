@@ -95,7 +95,7 @@ describe("a night", () => {
     expect(missing).toBe(0);
   });
 
-  it("goes quiet when the last person leaves", () => {
+  it("goes quiet and stops the clock when the last person leaves", () => {
     const { t } = seated();
     run(t, 5);
     t.leave("me");
@@ -103,7 +103,7 @@ describe("a night", () => {
     const clock = t.clock;
     run(t, 5);
     expect(t.out).toHaveLength(0);
-    expect(t.clock).toBeGreaterThan(clock);
+    expect(t.clock).toBe(clock);
   });
 });
 
