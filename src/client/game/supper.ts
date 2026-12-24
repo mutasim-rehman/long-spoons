@@ -536,9 +536,9 @@ export class Supper {
     const { view: v, world: w } = this, r = (p: { x: number; y: number }) => ({ x: Math.round(p.x), y: Math.round(p.y) });
     return {
       you: w.you, phase: w.phase, hour: w.hour, stranger: w.stranger, sated: w.sated, food: this.food, lesson: this.lesson, clock: w.clock, night: w.night, mouthfuls: w.mouthfuls, spilled: w.spilled, code: w.code,
-      spoon: r(this.hand), risk: this.spoon.risk, kingWaits: w.kingWaits,
+      spoon: r(this.hand), tip: v.untip(w, this.hand.x, this.hand.y), risk: this.spoon.risk, kingWaits: w.kingWaits,
       dishes: w.dishes.map((food, i) => ({ food, ...r(v.dish(i, w.spin)) })),
-      faces: w.faces.map((f, i) => ({ seat: i, who: f.who, name: f.name, guest: f.guest, full: Math.round(f.full * 100) / 100, want: f.want, food: f.food, dozing: f.dozing, ...r(v.mouth(i, f.guest)) })),
+      faces: w.faces.map((f, i) => ({ seat: i, who: f.who, name: f.name, guest: f.guest, full: Math.round(f.full * 100) / 100, want: f.want, food: f.food, dozing: f.dozing, tip: { x: f.x, y: f.y }, ...r(v.mouth(i, f.guest)) })),
       people: w.faces.filter((f) => f.who === Who.PERSON).length,
     };
   }

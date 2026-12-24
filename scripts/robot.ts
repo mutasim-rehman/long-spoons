@@ -1,10 +1,11 @@
 /** A pretend person: opens the game in a real browser and plays it with a mouse, the way someone would. */
 import { type Browser, chromium, type Page } from "playwright-core";
+import type { Msg } from "../src/shared/protocol.ts";
 
 export interface Peek {
   you: number; code: string; phase: string; stranger: string | null; sated: boolean; food: number; lesson: number; kingWaits: boolean; hour: number; night: number; mouthfuls: number; spilled: number; quality: number; fps: number; people: number; door: boolean;
-  spoon: { x: number; y: number }; dishes: { food: number; x: number; y: number }[];
-  faces: { seat: number; who: number; name: string; guest: string; full: number; want: number; food: number; x: number; y: number }[];
+  spoon: { x: number; y: number }; tip: { x: number; y: number }; dishes: { food: number; x: number; y: number }[];
+  faces: { seat: number; who: number; name: string; guest: string; full: number; want: number; food: number; tip: { x: number; y: number }; x: number; y: number }[];
 }
 interface Options { name?: string; size?: [number, number]; dpr?: number; fresh?: boolean; touch?: boolean; pace?: number; log?: boolean }
 
@@ -16,6 +17,8 @@ export class Robot {
   hand = { x: 640, y: 500 };
   fed: Record<string, number> = {};
   errors: string[] = [];
+  /** Everything the server has told this page, in words. */
+  heard: Msg[] = [];
   constructor(readonly o: Options = {}) {}
 
   async open(browser: Browser, url: string) {
@@ -31,6 +34,7 @@ export class Robot {
       this.errors.push(e.message);
       console.log("ERROR", e.stack?.slice(0, 700));
     });
+    this.page.on("websocket", (ws) => ws.on("framereceived", (f) => { if (typeof f.payload === "string" && f.payload[0] === "{") this.heard.push(JSON.parse(f.payload) as Msg); }));
     const { name, fresh } = this.o;
     await ctx.addInitScript(([n, f]) => {
       if (n) localStorage.setItem("name", n as string);

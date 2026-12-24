@@ -16,14 +16,21 @@ check(new Set(all.map((p) => p.you)).size === n, `everyone has their own chair (
 check(all.every((p) => p.people === n), `everyone sees ${n} people (${all.map((p) => p.people)})`);
 check(all.every((p) => names.slice(0, n).every((m) => p.faces.some((f) => f.name === m))), "everyone can read everyone's name");
 const end = Date.now() + seconds * 1000;
-// While they play, compare where each browser thinks a given spoon is.
-let gap = 0, seen = 0;
+// While they play, compare how full everyone looks in two browsers, and whether each spoon is seen where its owner holds it.
+let gap = 0, seen = 0, looks = 0, right = 0;
+const trails: { x: number; y: number }[][] = party.map(() => []);
 const watch = (async () => {
   while (Date.now() < end - 500) {
-    await party[0].page.waitForTimeout(700);
-    const [a, b] = await Promise.all([party[0].peek(), party[1 % n].peek()]);
-    a.faces.forEach((f, i) => { gap = Math.max(gap, Math.abs(f.full - b.faces[i].full)); });
-    seen++;
+    await party[0].page.waitForTimeout(110);
+    const now = await Promise.all(party.map((r) => r.peek()));
+    now.forEach((p, i) => { if (trails[i].push(p.tip) > 9) trails[i].shift(); });
+    if (++seen < 9 || n < 2) continue;
+    now[0].faces.forEach((f, i) => { gap = Math.max(gap, Math.abs(f.full - now[1].faces[i].full)); });
+    now.forEach((p, i) => {
+      const { tip } = now[(i + 1) % n].faces[p.you];
+      looks++;
+      if (Math.min(...trails[i].map((t) => Math.hypot(t.x - tip.x, t.y - tip.y))) < 0.2) right++;
+    });
   }
 })();
 await Promise.all([...party.map((r) => r.playUntil(end)), watch]);
@@ -34,6 +41,9 @@ const m = all.map((p) => p.mouthfuls);
 check(Math.max(...m) - Math.min(...m) <= 1, `everyone agrees on mouthfuls (${m})`);
 check(gap < 0.5, `fullness never differs by much between browsers (worst ${gap.toFixed(2)} over ${seen} looks)`);
 check(m[0] > n * 2, "food is getting into people");
+check(n < 2 || right / looks > 0.9, `everyone sees each spoon where its owner holds it (${right} of ${looks} looks)`);
+const chairs = all.map((p) => p.you), shared = party[0].heard.filter((h) => h.t === "fed" && chairs.includes(h.from) && chairs.includes(h.to));
+check(n < 2 || shared.length > 0, `people feed people (${shared.length} times)`);
 const quitter = party.at(-1)!;
 await quitter.page.close();
 await party[0].page.waitForTimeout(1500);
