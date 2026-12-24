@@ -189,8 +189,11 @@ class App {
   }
   /** Your chosen guest sits in the chair at the bottom of the window. */
   private dress() {
-    const seat = this.demo?.host.table.seats[0];
-    if (seat) Object.assign(seat, { name: this.me.name, guest: this.me.guest });
+    const table = this.demo?.host.table;
+    if (table) {
+      Object.assign(table.seats[0], { name: this.me.name, guest: this.me.guest });
+      table.makeWay(0);
+    }
     Object.assign(this.supper.world.faces[0], { name: this.me.name, guest: this.me.guest, who: Who.VILLAGER });
   }
 

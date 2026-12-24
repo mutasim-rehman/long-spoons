@@ -540,7 +540,11 @@ export class Supper {
       case "seat": {
         if (!this.playing || w.phase !== "supper" || m.i === me || m.i === STRANGER) break;
         const came = m.seat.who === Who.PERSON, p = mouth(m.i);
-        if (came === (was === Who.PERSON)) break;
+        if (came === (was === Who.PERSON)) {
+          // One villager has made way for another.
+          if (!came) v.actors[m.i].flash = 1;
+          break;
+        }
         this.fx.say(came ? "Good evening!" : "Good night!", p.x, p.y - v.L.pane * 0.95, { life: 2.2, size: came ? 0.95 : 0.8, ...(!came && { colour: "#bcd4ff" }) });
         if (came) Object.assign(v.actors[m.i], { flash: 1.3, hop: 1, joy: 1.6 });
         this.sound.company(v.turn.slot(m.i), came);

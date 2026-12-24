@@ -3,7 +3,7 @@ import { epithets } from "../src/shared/epithets.ts";
 import { FOODS, NONE } from "../src/shared/foods.ts";
 import { rng } from "../src/shared/math.ts";
 import { type Msg, Who } from "../src/shared/protocol.ts";
-import { mouthOf, SEATS, STRANGER, Table } from "../src/shared/table.ts";
+import { ANIMALS, mouthOf, SEATS, STRANGER, Table } from "../src/shared/table.ts";
 
 const run = (t: Table, seconds: number, each?: (log: Msg[]) => void) => {
   const log: Msg[] = [];
@@ -321,4 +321,26 @@ describe("names earned", () => {
 
 it("puts mouths outside the rim", () => {
   for (let i = 0; i < SEATS; i++) expect(Math.hypot(mouthOf(i).x, mouthOf(i).y)).toBeCloseTo(1.5);
+});
+
+describe("finding yourself", () => {
+  const twins = (t: Table, i: number) => t.seats.filter((s, j) => j !== i && s.who === Who.VILLAGER && (s.guest === t.seats[i].guest || s.name === t.seats[i].name)).length;
+
+  it("never seats you with a villager who looks or is called like you", () => {
+    for (let seed = 1; seed <= 60; seed++) for (const animal of ANIMALS) {
+      const t = new Table(seed), a = t.sit("a", "Etta", "", animal, true);
+      expect(twins(t, a)).toBe(0);
+      // Nor does company arriving, or somebody leaving, bring one back.
+      const b = t.sit("b", "Kofi", "", "bear", false);
+      expect(twins(t, a) + twins(t, b)).toBe(0);
+      t.leave("b");
+      expect(twins(t, a)).toBe(0);
+      expect(t.seats.slice(0, STRANGER).every((s) => s.who)).toBe(true);
+    }
+  });
+
+  it("lets two people be the same animal if they both want to", () => {
+    const t = new Table(3), a = t.sit("a", "Ada", "", "cat", false), b = t.sit("b", "Bo", "", "cat", false);
+    expect([t.seats[a].guest, t.seats[b].guest]).toEqual(["cat", "cat"]);
+  });
 });

@@ -135,6 +135,13 @@ export class Table {
     this.seats[i].want = this.crave(i);
     this.tell(i);
   }
+  /** Nobody should have to look twice to find themselves. A villager who looks or is called like this guest makes way for another. */
+  makeWay(i: number) {
+    const { guest, name } = this.seats[i];
+    this.seats.forEach((s, j) => {
+      if (j !== i && s.who === Who.VILLAGER && (s.guest === guest || s.name === name)) this.villager(j);
+    });
+  }
   private fillWithVillagers() {
     for (let i = 0; i < STRANGER; i++) if (!this.seats[i].who) this.villager(i);
   }
@@ -161,10 +168,10 @@ export class Table {
     const first = this.people === 0;
     const free = this.seats.map((s, i) => [s, i] as const).filter(([s, i]) => i !== STRANGER && s.who === Who.VILLAGER).map(([, i]) => i);
     if (!free.length) return -1;
-    // Sit across from company when there is some, so the first face you see is a real one.
+    // Sit across from company when there is some, so the first face you see is a real one. Otherwise take your twin's chair.
     const others = this.seats.map((s, i) => (s.who === Who.PERSON ? i : -1)).filter((i) => i >= 0);
     const gap = (i: number) => Math.min(...others.map((o) => Math.min((i - o + SEATS) % SEATS, (o - i + SEATS) % SEATS)));
-    const i = free.includes(prefer) ? prefer : others.length ? free.sort((a, b) => gap(b) - gap(a))[0] : pick(this.r, free);
+    const i = free.includes(prefer) ? prefer : others.length ? free.sort((a, b) => gap(b) - gap(a))[0] : free.find((j) => this.seats[j].guest === guest) ?? pick(this.r, free);
     const old = this.seats[i];
     this.seats[i] = { ...this.blank(i), who: Who.PERSON, id, name, epithet, guest, fresh, sat: this.clock, full: fresh ? 0.34 : 0.55, x: old.x, y: old.y };
     if (i === prefer) Object.assign(this.seats[i], { gave: old.gave, got: old.got, full: old.full });
@@ -177,6 +184,7 @@ export class Table {
     else this.seats[i].want = this.crave(i);
     this.paused = null;
     this.tell(i);
+    this.makeWay(i);
     return i;
   }
 
