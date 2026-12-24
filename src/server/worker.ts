@@ -28,6 +28,7 @@ export class Table extends DurableObject<Env> {
   private timer: ReturnType<typeof setInterval> | null = null;
   private last = 0;
   private left = 0;
+  private warned = false;
   private told = { people: -1, at: 0 };
 
   override async fetch(req: Request): Promise<Response> {
@@ -36,6 +37,8 @@ export class Table extends DurableObject<Env> {
     this.host ??= this.open();
     if (this.host.guests.size >= ROOM) return new Response("The room is full", { status: 503 });
     const { 0: client, 1: ws } = new WebSocketPair();
+    // Without this, newer versions of the platform hand over every movement wrapped in a Blob, which nobody can read in time.
+    ws.binaryType = "arraybuffer";
     ws.accept();
     const id = crypto.randomUUID(), host = this.host;
     const send = (data: string | ArrayBuffer) => {
@@ -43,16 +46,26 @@ export class Table extends DurableObject<Env> {
     };
     host.join(id, { say: (m: Msg) => send(JSON.stringify(m)), show: send });
     ws.addEventListener("message", (e) => {
-      try {
-        if (typeof e.data !== "string") host.bytes(id, e.data as ArrayBuffer);
-        else if (e.data.length < 500) host.act(id, JSON.parse(e.data) as Act);
-      } catch { /* nonsense from a stranger is ignored */ }
+      const { data } = e;
+      if (data instanceof ArrayBuffer) host.bytes(id, data);
+      else if (typeof data !== "string") this.puzzled(data);
+      else if (data.length < 500) {
+        let act: Act | null = null;
+        try { act = JSON.parse(data) as Act; } catch { /* nonsense from a stranger is ignored */ }
+        if (act) host.act(id, act);
+      }
       this.tell();
     });
     ws.addEventListener("close", () => this.gone(id));
     ws.addEventListener("error", () => this.gone(id));
     this.start();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Say so, once, when messages arrive in a shape we don't know. Staying quiet about this once cost every player their spoon. */
+  private puzzled(data: unknown) {
+    if (!this.warned) console.error("Unexpected kind of message:", Object.prototype.toString.call(data));
+    this.warned = true;
   }
 
   private open(): Host {

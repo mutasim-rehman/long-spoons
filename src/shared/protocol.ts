@@ -135,6 +135,7 @@ export function encodeMove(x: number, y: number, food: number): ArrayBuffer {
   return v.buffer as ArrayBuffer;
 }
 export function decodeMove(buf: ArrayBuffer): { x: number; y: number; food: number } | null {
+  if (!(buf instanceof ArrayBuffer)) return null;
   const v = new DataView(buf);
   if (v.byteLength !== 6 || v.getUint8(0) !== MOVE) return null;
   return { x: v.getInt16(1) / UNIT, y: v.getInt16(3) / UNIT, food: v.getUint8(5) };
