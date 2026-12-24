@@ -53,12 +53,15 @@ export class Story {
         this.wait));
   }
   open(parent: HTMLElement, panel: { x: number; y: number; w: number; h: number }, tall: boolean) {
-    this.fit(panel, tall);
     parent.append(this.el);
+    this.fit(panel, tall);
   }
   fit(p: { x: number; y: number; w: number; h: number }, tall: boolean) {
     Object.assign(this.el.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
     this.el.classList.toggle("tall", tall);
+    // Longer than the screen? Then the words scroll and the buttons stay put.
+    this.el.classList.remove("over");
+    this.el.classList.toggle("over", !tall && this.el.scrollHeight > this.el.clientHeight + 1);
     document.body.classList.toggle("tall-window", tall);
   }
   mark(k: number) {
