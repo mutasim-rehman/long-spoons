@@ -1,12 +1,18 @@
-/** How smoothly does it run? Plays on a screen of each size and times every frame. Usage: tsx scripts/pace.ts [WxH@dpr,...] [seconds] [who] */
+/**
+ * How smoothly does it run? Plays on a screen of each size and times every frame.
+ * Usage: tsx scripts/pace.ts [WxH@dpr,...] [seconds] [who] [best|weak|none] [times slower]
+ * The last two choose the graphics card (none means the processor draws) and slow the processor down, like a cheap phone.
+ */
 import { launch, Robot } from "./robot.ts";
-const [sizes = "1440x900@2,1920x1080@1,2560x1440@1.5,390x844@3", seconds = "8", who = "wind"] = process.argv.slice(2);
+const [sizes = "1440x900@2,1920x1080@1,2560x1440@1.5,390x844@3", seconds = "8", who = "wind", card = "best", slower = "1"] = process.argv.slice(2);
 console.log("screen            pixels drawn   frames/s   typical   slowest 1%   late   quality   sheet used   script time per frame");
 for (const size of sizes.split(",")) {
-  const browser = await launch(), [, w, h, d] = size.match(/(\d+)x(\d+)(?:@([\d.]+))?/)!, r = new Robot({ size: [+w, +h], dpr: Number(d ?? 1) });
+  const browser = await launch(card as "best"), [, w, h, d] = size.match(/(\d+)x(\d+)(?:@([\d.]+))?/)!, r = new Robot({ size: [+w, +h], dpr: Number(d ?? 1) });
   let full = 0;
   await r.open(browser, `http://127.0.0.1:5173/?rehearse=${who}`);
   r.page.on("console", (m) => { if (/sheet of pictures/.test(m.text())) full++; });
+  if (slower !== "1") await (await r.page.context().newCDPSession(r.page)).send("Emulation.setCPUThrottlingRate", { rate: Number(slower) });
+  if (size === sizes.split(",")[0]) console.log(await r.page.evaluate(() => { const gl = document.createElement("canvas").getContext("webgl2")!, x = gl.getExtension("WEBGL_debug_renderer_info"); return String(x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); }), slower !== "1" ? `and a processor ${slower} times slower` : "");
   await r.sit();
   await r.page.waitForTimeout(3500);
   const play = r.playUntil(Date.now() + Number(seconds) * 1000);

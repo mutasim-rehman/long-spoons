@@ -20,5 +20,5 @@ if (flags.idle) await new Promise((ok) => setTimeout(ok, Number(seconds) * 1000)
 else await r.playUntil(end);
 await Promise.all(shots);
 const p = await r.peek();
-console.log(JSON.stringify({ code: p.code, hour: p.hour, phase: p.phase, lesson: p.lesson, mouthfuls: p.mouthfuls, spilled: p.spilled, quality: p.quality, late: Number(p.fps.toFixed(2)), full: p.faces.map((f) => `${f.guest} ${f.full}`), fed: r.fed }));
+console.log(JSON.stringify({ code: p.code, hour: p.hour, phase: p.phase, lesson: p.lesson, mouthfuls: p.mouthfuls, spilled: p.spilled, quality: p.quality, late: Number(p.late.toFixed(2)), full: p.faces.map((f) => `${f.guest} ${f.full}`), fed: r.fed }));
 await browser.close();

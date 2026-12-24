@@ -19,7 +19,7 @@ let last = "", frames: number[] = [];
 const log = (async () => {
   while (!(await story(party[0])) && Date.now() - t0 < 330_000) {
     const p: Peek = await party[0].peek(), now = `${p.hour} ${p.stranger ?? "nobody"}`;
-    frames.push(p.fps);
+    frames.push(p.late);
     if (now !== last) console.log(`${clock()}      hour ${now}, ${p.mouthfuls} mouthfuls, ${p.people} people`);
     last = now;
     await party[0].page.waitForTimeout(1000);

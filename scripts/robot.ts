@@ -3,13 +3,15 @@ import { type Browser, chromium, type Page } from "playwright-core";
 import type { Msg } from "../src/shared/protocol.ts";
 
 export interface Peek {
-  you: number; code: string; phase: string; stranger: string | null; sated: boolean; food: number; lesson: number; kingWaits: boolean; hour: number; night: number; mouthfuls: number; spilled: number; quality: number; fps: number; people: number; door: boolean;
+  you: number; code: string; phase: string; stranger: string | null; sated: boolean; food: number; lesson: number; kingWaits: boolean; hour: number; night: number; mouthfuls: number; spilled: number; quality: number; late: number; people: number; door: boolean;
   spoon: { x: number; y: number }; tip: { x: number; y: number }; dishes: { food: number; x: number; y: number }[];
   faces: { seat: number; who: number; name: string; guest: string; full: number; want: number; food: number; tip: { x: number; y: number }; x: number; y: number }[];
 }
 interface Options { name?: string; size?: [number, number]; dpr?: number; fresh?: boolean; touch?: boolean; pace?: number; log?: boolean }
 
-export const launch = () => chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required", "--disable-quic"] });
+/** What draws the picture: this machine's best graphics card, its weakest, or none at all. */
+const CARDS = { best: ["--use-angle=d3d11", "--force_high_performance_gpu"], weak: ["--use-angle=d3d11", "--force_low_power_gpu"], none: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] };
+export const launch = (card: keyof typeof CARDS = "best") => chromium.launch({ channel: "chrome", headless: true, args: [...CARDS[card], "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required", "--disable-quic"] });
 const NONE = 255;
 
 export class Robot {

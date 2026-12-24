@@ -25,7 +25,7 @@ for (const [name, engine] of [["safari", webkit], ["firefox", firefox]] as const
     await r.playUntil(Date.now() + seconds * 1000);
     await r.shot(`engine-${name}`);
     const p = await r.peek(), sound = await r.page.evaluate(() => (window as unknown as { longspoons: { sound: { ctx: AudioContext | null } } }).longspoons.sound.ctx?.state);
-    console.log(`${name}: ${p.mouthfuls} mouthfuls, sound ${sound}, late frames ${(p.fps * 100).toFixed(0)}%, errors: ${[...new Set(r.errors)].slice(0, 6).join(" | ") || "none"}`);
+    console.log(`${name}: ${p.mouthfuls} mouthfuls, sound ${sound}, late frames ${(p.late * 100).toFixed(0)}%, errors: ${[...new Set(r.errors)].slice(0, 6).join(" | ") || "none"}`);
     // Firefox likes to remark on how pictures are uploaded. It is advice, not trouble.
     if (r.errors.some((e) => !/lazy initialization|initialized prior|502/.test(e)) || !p.mouthfuls) bad++;
   } catch (e) {

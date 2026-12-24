@@ -6,6 +6,7 @@ import { type Link, LiveLink, SoloLink } from "./game/link.ts";
 import { Supper } from "./game/supper.ts";
 import { View } from "./game/view.ts";
 import type { World } from "./game/world.ts";
+import { Pace } from "./gl/pace.ts";
 import { Renderer } from "./gl/renderer.ts";
 import { picture } from "./rose/picture.ts";
 import { RAISING, Rose } from "./rose/rose.ts";
@@ -57,8 +58,7 @@ class App {
   private fade = 1;
   private leaving = 0;
   private last = 0;
-  private quality = 1;
-  private slow = 0;
+  private pace = new Pace();
   /** The table you are at, for finding your way back. */
   private table = "";
   private key = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -82,7 +82,7 @@ class App {
     this.view.dim = 0;
     this.view.veil = this.view.titled = 1;
     const before = errand.fetch<Rescue>(), rescued = before && Date.now() - before.at < 60_000 ? before : null;
-    if (rescued) Object.assign(this, { key: rescued.key, tries: rescued.tries, quality: 0.7 });
+    if (rescued) Object.assign(this, { key: rescued.key, tries: rescued.tries, pace: new Pace(0.7) });
     this.resize();
     this.supper = new Supper(this.view, this.sound, says, {
       seated: (w) => {
@@ -364,7 +364,7 @@ class App {
   private resize() {
     const w = innerWidth, h = innerHeight;
     // Very large screens get slightly softer glass rather than a slow game.
-    const dpr = Math.max(0.6, Math.min(devicePixelRatio, 2, Math.sqrt(3.4e6 / (w * h))) * this.quality);
+    const dpr = Math.max(0.3, Math.min(devicePixelRatio, 2, Math.sqrt(3.4e6 / (w * h))) * this.pace.quality);
     this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, 14 + (parseFloat(getComputedStyle(ui).paddingBottom) || 0));
     if (!this.story) return;
     const { plan, panel, tall } = planRose(w, h);
@@ -376,7 +376,10 @@ class App {
     let soon = 0;
     addEventListener("resize", () => {
       clearTimeout(soon);
-      soon = window.setTimeout(() => this.resize(), 120);
+      soon = window.setTimeout(() => {
+        this.pace.again();
+        this.resize();
+      }, 120);
     });
     addEventListener("popstate", () => this.route());
     const s = this.supper;
@@ -417,7 +420,7 @@ class App {
     // Asked for first, so that one bad frame can never be the last one.
     requestAnimationFrame((t) => this.frame(t));
     const now = ms / 1000, dt = Math.min(0.05, Math.max(0.001, now - this.last));
-    this.govern(now - this.last);
+    if (this.pace.frame(now - this.last)) this.resize();
     this.last = now;
     const v = this.view, atDoor = this.door ? 1 : 0;
     v.veil = ease(v.veil, atDoor, 4, dt);
@@ -431,19 +434,8 @@ class App {
       if (w.phase === "window") this.story.seconds(Math.max(0, Math.ceil(w.until - w.clock)));
     }
   }
-  /** If frames keep arriving late, draw fewer pixels. */
-  private govern(gap: number) {
-    if (gap > 0.25) return;
-    this.slow = this.slow * 0.985 + (gap > 0.0225 ? 1 : 0) * 0.015;
-    if (this.slow > 0.62 && this.quality > 0.55) {
-      this.quality *= 0.82;
-      this.slow = 0;
-      this.resize();
-    }
-  }
-
   peek() {
-    return { ...this.supper.peek(), door: !!this.door, story: !!this.story, fps: this.slow, quality: this.quality };
+    return { ...this.supper.peek(), door: !!this.door, story: !!this.story, quality: this.pace.quality, late: this.pace.lateness };
   }
 }
 
