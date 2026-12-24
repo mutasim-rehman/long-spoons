@@ -251,6 +251,25 @@ export class Sound {
   beg(slot: number) {
     this.play((b, t) => b.tone({ at: t, gain: slot ? 0.14 : 0.2, pan: PAN[slot] }, { notes: [[0, VOICE[slot] + 5], [0.28, VOICE[slot] + 12]], length: 0.4, wave: "throat", vowel: true, attack: 0.05, release: 0.14 }));
   }
+  /** A real person sits down, or goes home. */
+  company(slot: number, came: boolean) {
+    this.play((b, t) => {
+      const notes = came ? [62, 69, 74] : [69, 65, 62], pan = PAN[slot];
+      notes.forEach((m, i) => b.pluck(m, { at: t + i * 0.11, gain: 0.4, pan }, came));
+      if (came) b.bell(81, { at: t + 0.33, gain: 0.12, pan });
+    });
+  }
+  /** Two spoons touch. `pan` is where on the screen, from -1 to 1. */
+  clink(pan: number, hard: number) {
+    this.play((b, t) => {
+      b.bell(95 + Math.random() * 1.5, { at: t, gain: 0.05 + 0.1 * hard, pan, room: 0.35 }, 0.28);
+      b.bell(102 + Math.random(), { at: t + 0.004, gain: 0.03 + 0.05 * hard, pan, room: 0.35 }, 0.16);
+      b.air({ at: t, gain: 0.05 + 0.08 * hard, pan }, { from: 5200, to: 3600, length: 0.008 });
+    });
+  }
+  cheers(pan: number) {
+    this.play((b, t) => [0, 5, 10, 17].forEach((up, i) => b.bell(fit(this.chord, 74 + up), { at: t + i * 0.06, gain: 0.2 - i * 0.02, pan })));
+  }
   knock() {
     this.play((b, t) => [0, 0.27, 0.54].forEach((d) => {
       const h = { at: t + d, room: 0.6, pan: PAN[this.chair] };

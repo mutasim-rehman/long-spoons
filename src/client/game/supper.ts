@@ -2,7 +2,7 @@ import { FOODS, NONE } from "../../shared/foods.ts";
 import { clamp, ease, smooth } from "../../shared/math.ts";
 import { type Msg, type NightRecord, Who } from "../../shared/protocol.ts";
 import { STRANGERS } from "../../shared/strangers.ts";
-import { gust, STRANGER } from "../../shared/table.ts";
+import { gust, SEATS, STRANGER } from "../../shared/table.ts";
 import type { Sound } from "../audio/sound.ts";
 import { Effects } from "./fx.ts";
 import type { Link } from "./link.ts";
@@ -49,6 +49,8 @@ export class Supper {
   private saidNo = -1; private lateFor: { at: number; fn: () => void }[] = [];
   private now = 0;
   private snore = 0;
+  /** How far apart each pair of spoons was a moment ago, to hear them touch. */
+  private readonly gaps = Array<number>(SEATS * SEATS).fill(0);
   private readonly mouths = Array.from({ length: 7 }, () => ({ full: 0, open: 0, here: false, guest: false }));
   /** The one lesson. 0 pick up, 1 try to eat, 2 feed someone, 3 be fed, 4 done. */
   lesson = 4;
@@ -119,6 +121,22 @@ export class Supper {
     }
     this.sound.mood(this.link ? w : null, active, this.mouths);
     if (show) this.view.draw(w, active ? this.hand : null, dt, now);
+    if (active) this.clinks(dt);
+  }
+
+  /** Spoons that meet at speed go "tink", as long as a real person is holding one of them. */
+  private clinks(dt: number) {
+    const { view: v, world: w } = this, touch = 46 * v.fs;
+    for (let i = 1; i < STRANGER; i++) for (let j = 0; j < i; j++) {
+      const a = v.tips[i], b = v.tips[j], k = i * SEATS + j, was = this.gaps[k], d = Math.hypot(a.x - b.x, a.y - b.y);
+      this.gaps[k] = d;
+      if (d >= touch || was < touch || (w.faces[i].who !== Who.PERSON && w.faces[j].who !== Who.PERSON)) continue;
+      const hard = clamp(((was - d) / dt / v.L.unit - 0.5) / 3);
+      if (hard <= 0) continue;
+      const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      this.fx.spark(x, y, 3 + Math.round(hard * 5));
+      this.sound.clink((x / v.L.w - 0.5) * 1.3, hard);
+    }
   }
 
   private later(seconds: number, fn: () => void) {
@@ -371,7 +389,7 @@ export class Supper {
   }
 
   private hear(m: Msg) {
-    const w = this.world, v = this.view, me = w.you;
+    const w = this.world, v = this.view, me = w.you, was = m.t === "seat" ? w.faces[m.i].who : Who.EMPTY;
     w.hear(m);
     // Other people are drawn slightly in the past, so news about them waits to match.
     const soon = (fn: () => void) => this.later(0.1, fn);
@@ -387,6 +405,15 @@ export class Supper {
         if (this.lesson < 4) this.teach(0);
         else if (w.phase === "supper") this.greet();
         if (w.phase === "window" && w.record) this.on.window(w.record, w);
+        break;
+      }
+      case "seat": {
+        if (!this.playing || w.phase !== "supper" || m.i === me || m.i === STRANGER) break;
+        const came = m.seat.who === Who.PERSON, p = mouth(m.i);
+        if (came === (was === Who.PERSON)) break;
+        this.fx.say(came ? "Good evening!" : "Good night!", p.x, p.y - v.L.pane * 0.95, { life: 2.2, size: came ? 0.95 : 0.8, ...(!came && { colour: "#bcd4ff" }) });
+        if (came) Object.assign(v.actors[m.i], { flash: 1.3, hop: 1, joy: 1.6 });
+        this.sound.company(v.turn.slot(m.i), came);
         break;
       }
       case "full": this.on.bye("full"); break;
@@ -433,6 +460,13 @@ export class Supper {
       case "spill":
         if (m.from !== me) soon(() => { this.fx.drop(m.food, m.x, m.y); this.sound.spill(0.4); });
         break;
+      case "cheers": soon(() => {
+        const a = v.tips[m.a], b = v.tips[m.b], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+        this.fx.say("Cheers!", x, y - 30 * v.s, { size: 1.15, life: 1.7 });
+        this.fx.feast(x, y, true);
+        for (const i of [m.a, m.b]) Object.assign(v.actors[i], { joy: 1.6, hop: 1 });
+        this.sound.cheers((x / v.L.w - 0.5) * 1.3);
+      }); break;
       case "ready": this.on.ready(m.from, m.until); break;
       case "thank": {
         if (w.phase === "window") {
@@ -476,7 +510,7 @@ export class Supper {
         });
         for (let i = 0; i < 3; i++) this.later(i * 0.15, () => this.fx.feast(p.x, p.y, true));
         this.sound.sated(w.stranger === "sun");
-        if (s) this.tell(s.full, "", w.stranger === "sun" ? 6 : 4.5);
+        this.tell(s.full, "", w.stranger === "sun" ? 6 : 4.5);
         break;
       }
       case "leave": {

@@ -194,6 +194,45 @@ describe("strangers", () => {
   });
 });
 
+describe("spoons that meet", () => {
+  const two = () => {
+    const t = new Table(4, () => 1234), a = t.sit("a", "Ada", "", "cat", false), b = t.sit("b", "Bo", "", "frog", false);
+    t.out.length = 0;
+    /** Hold the two spoons this far apart, this long, around this spot. */
+    const hold = (gap: number, seconds: number, y = 0.1, food = NONE) => {
+      for (let i = 0; i < seconds * 12; i++) {
+        t.move(a, -gap / 2, y, food);
+        t.move(b, gap / 2, y, NONE);
+        t.step(1 / 12);
+      }
+      return t.out.splice(0).filter((m) => m.t === "cheers" && m.a === Math.max(a, b) && m.b === Math.min(a, b));
+    };
+    return { t, a, b, hold };
+  };
+  it("once is an accident, and so is resting against each other", () => {
+    const { hold } = two();
+    expect([...hold(0.8, 0.5), ...hold(0.1, 0.3), ...hold(0.8, 3), ...hold(0.1, 0.3), ...hold(0.8, 3), ...hold(0.05, 6)]).toEqual([]);
+  });
+  it("so is passing on the way to somewhere else, or reaching for the same plate", () => {
+    const { hold } = two();
+    expect([...hold(0.8, 0.3), ...hold(0.1, 0.2, -0.5), ...hold(0.8, 0.3), ...hold(0.1, 0.2, 0.4), ...hold(0.8, 3)]).toEqual([]);
+    expect([...hold(0.1, 0.2), ...hold(0.8, 0.3), ...hold(0.1, 0.2, 0.1, 2), ...hold(0.8, 0.3)]).toEqual([]);
+  });
+  it("twice in one place is a toast, and the window remembers", () => {
+    const { t, a, b, hold } = two();
+    const clink = () => [...hold(0.8, 0.4), ...hold(0.1, 0.2), ...hold(0.8, 0.4), ...hold(0.1, 0.2), ...hold(0.8, 0.4)];
+    expect(clink()).toHaveLength(1);
+    hold(0.8, 3);
+    expect(clink()).toHaveLength(1);
+    while (t.phase === "supper") {
+      t.move(a, -1, 0.1, NONE);
+      t.step(1 / 12);
+      for (const s of t.seats) s.idle = 0;
+    }
+    expect(t.record!.toast).toEqual([Math.max(a, b), Math.min(a, b), 2]);
+  });
+});
+
 describe("names earned", () => {
   const plain = () => ({ gave: Array(SEATS).fill(2), got: Array(SEATS).fill(2), wrong: 1, spilled: 1, thanked: 0, starved: 5 });
   it("are never shared at one table", () => {

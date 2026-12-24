@@ -16,6 +16,8 @@ export function drawScroll(g: Glazier, w: number, text: string, person: boolean)
   const p = polygon([[-x, -h], [x, -h], [x, h], [-x, h]]);
   g.pane(p, paper, 3.6, { self: person ? 0.62 : 0.4, vary: 0.4, box: [-x, -h, w, h * 2] });
   g.letters(text, 0, 7.5, `600 23px ${TEXT}`, "#1c0f07", 0);
+  // A ruby at each end means that somebody, somewhere, is really holding that spoon.
+  if (person) g.twice(() => g.pane(circle(x + 1, 0, 6.2), C.ruby, 3, { self: 0.45 }));
 }
 
 /** What somebody is hungry for hangs in one of these. */

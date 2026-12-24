@@ -21,6 +21,8 @@ const PLAIN = 0.13;
 export const TOGETHER = 1.7;
 /** Long enough to read the story twice. Skipped once everybody is ready. */
 const WINDOW_TIME = 40;
+/** This many taps make a toast. */
+const TAPS = 2;
 
 export const seatAngle = (seat: number) => (seat / SEATS) * TAU;
 export const mouthOf = (seat: number) => ({ x: Math.sin(seatAngle(seat)) * MOUTH_R, y: Math.cos(seatAngle(seat)) * MOUTH_R });
@@ -90,6 +92,8 @@ export class Table {
   private half: { from: number; food: number; at: number } | null = null;
   private lit = 0;
   private litFor = 0;
+  /** For each pair of chairs: how, where and when their spoons last touched, and how often they have drunk to each other. */
+  private readonly pairs = Array.from({ length: SEATS * SEATS }, () => ({ apart: false, taps: 0, at: -9, x: 0, y: 0, food: 0, toast: -9, times: 0 }));
 
   constructor(seed: number, private readonly now: () => number = Date.now) {
     this.r = rng(seed);
@@ -156,6 +160,7 @@ export class Table {
     const old = this.seats[i];
     this.seats[i] = { ...this.blank(i), who: Who.PERSON, id, name, epithet, guest, fresh, sat: this.clock, full: fresh ? 0.34 : 0.55, x: old.x, y: old.y };
     if (i === prefer) Object.assign(this.seats[i], { gave: old.gave, got: old.got, full: old.full });
+    else for (let j = 0; j < SEATS; j++) this.pair(i, j).times = 0;
     // Nobody's first sight of the game should be somebody else's results for long. But let the others finish the story first.
     if (fresh && this.phase === "window") this.until = Math.min(this.until, Math.max(this.clock + 6, this.until - WINDOW_TIME + 22));
     // Somebody who was alone and dropped out comes back to the same night, exactly where it stopped.
@@ -209,6 +214,31 @@ export class Table {
     this.out.push({ t: "spill", from: i, food, x: clamp(x, -2, 2), y: clamp(y, -2, 2), count: this.spilled });
   }
 
+  private pair(i: number, j: number) {
+    return this.pairs[Math.max(i, j) * SEATS + Math.min(i, j)];
+  }
+  /**
+   * Spoons brush past each other all night long, over the same plates and at the same mouths. That is not a toast.
+   * A toast is somebody tapping: again and again, quickly, in one place, and with nothing picked up in between.
+   */
+  private toasts() {
+    for (let i = 1; i < STRANGER; i++) for (let j = 0; j < i; j++) {
+      const a = this.seats[i], b = this.seats[j], p = this.pair(i, j);
+      if (a.who !== Who.PERSON && b.who !== Who.PERSON) continue;
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d > 0.28) p.apart = true;
+      if (d > 0.2 || !p.apart) continue;
+      const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, food = a.food * 256 + b.food;
+      const again = this.clock - p.at < 1.1 && Math.hypot(x - p.x, y - p.y) < 0.3 && food === p.food;
+      Object.assign(p, { apart: false, taps: again ? p.taps + 1 : 1, at: this.clock, x, y, food });
+      if (p.taps < TAPS || this.clock - p.toast < 2.5) continue;
+      p.toast = this.clock;
+      p.taps = 0;
+      p.times++;
+      this.out.push({ t: "cheers", a: i, b: j });
+    }
+  }
+
   /** Seen enough of the window. Once every person has, the next night begins. */
   ready(i: number) {
     const s = this.seats[i];
@@ -224,6 +254,7 @@ export class Table {
   begin() {
     this.phase = "supper";
     const middle = shuffle(this.r, WANDERERS).slice(0, 2);
+    for (const p of this.pairs) p.times = 0;
     this.hours = [
       { stranger: null, length: 30 },
       { stranger: "moon", length: 40 },
@@ -270,6 +301,7 @@ export class Table {
     this.phase = "window";
     this.until = this.clock + WINDOW_TIME;
     const names = epithets(this.seats.slice(0, STRANGER), this.r);
+    const closest = this.pairs.map((p, k) => [Math.floor(k / SEATS), k % SEATS, p.times] as [number, number, number]).sort((a, b) => b[2] - a[2])[0];
     for (let i = 0; i < STRANGER; i++) this.seats[i].epithet = names[i];
     this.record = {
       id: Math.floor(this.r() * 2 ** 40).toString(36).padStart(8, "0"),
@@ -281,6 +313,7 @@ export class Table {
       mouthfuls: this.mouthfuls,
       spilled: this.spilled,
       light: Math.round((100 * this.lit) / Math.max(1, this.litFor)),
+      ...(closest[2] > 1 && { toast: closest }),
     };
     for (const s of this.seats) s.fresh = false;
     this.seats[STRANGER] = this.blank(STRANGER);
@@ -321,6 +354,7 @@ export class Table {
       sum += s.full;
       if (s.brain) this.think(i, s, s.brain, dt);
     }
+    this.toasts();
     const mean = sum / STRANGER;
     this.light += (mean - this.light) * Math.min(1, dt * 0.9);
     this.lit += mean * dt;

@@ -21,6 +21,8 @@ export interface NightRecord {
   spilled: number;
   /** Average brightness of the table over the night, 0 to 100. */
   light: number;
+  /** The two chairs that knocked their spoons together most, and how often. */
+  toast?: [a: number, b: number, times: number];
 }
 
 export interface TableState {
@@ -56,6 +58,8 @@ export type Msg =
   | { t: "spill"; from: number; food: number; x: number; y: number; count: number }
   | { t: "thank"; from: number; to: number }
   | { t: "beg"; from: number }
+  /** Two spoons met twice in a row. That is no accident. */
+  | { t: "cheers"; a: number; b: number }
   | { t: "begin"; table: TableState }
   | { t: "window"; record: NightRecord; until: number }
   | { t: "ready"; from: number; until: number }

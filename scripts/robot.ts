@@ -36,6 +36,8 @@ export class Robot {
     });
     this.page.on("websocket", (ws) => ws.on("framereceived", (f) => { if (typeof f.payload === "string" && f.payload[0] === "{") this.heard.push(JSON.parse(f.payload) as Msg); }));
     const { name, fresh } = this.o;
+    // The tool that runs these scripts labels functions with this helper. The page has never heard of it.
+    await ctx.addInitScript("window.__name = (f) => f");
     await ctx.addInitScript(([n, f]) => {
       if (n) localStorage.setItem("name", n as string);
       if (!f) localStorage.setItem("taught", "1");

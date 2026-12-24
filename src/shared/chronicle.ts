@@ -89,6 +89,11 @@ export function chronicle(n: NightRecord): Chronicle {
     else if (got <= 4 && n.spilled > got) say(6, i, `${A} was fed ${times(got)}. I was fed more than that, and I was not invited.`);
     else if (got === Math.max(...seats.map((q) => q.got)) && got >= 12) say(3, i, `${A} was fed ${times(got)}. There was a queue.`, `${A} ate ${spoonfuls(got)} and gave thanks for some of them.`);
   }
+  if (n.toast) {
+    const [i, j, k] = n.toast, [one, two] = seats[i].person ? [seats[i], seats[j]] : [seats[j], seats[i]];
+    say(5 + Math.min(4, k), one.i, `${one.a} and ${two.a} knocked their spoons together ${times(k)}. I took cover each time.`, `${one.a} and ${two.a} drank to each other ${times(k)}, with spoons. There was nothing in them. I checked.`, `${one.a} and ${two.a} said cheers ${times(k)}. Nothing fell. I was ready.`);
+    if (k >= 5) names.push({ weight: 4, about: "", text: `The Night ${one.a} Toasted ${two.a}` });
+  }
 
   const visits = n.strangers.filter((s) => s.id !== "sun").map((s) => ({ weight: (s.id === "moon" ? 0 : 3) + r() * 2, about: s.id, text: pick(r, (fed(s.id) ? FED : UNFED)[s.id]) }));
   for (const s of n.strangers) {

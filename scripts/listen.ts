@@ -60,6 +60,7 @@ if (what === "all" || what === "mix") {
 if (what === "all" || what === "noises") {
   console.log("\nNOISES, each alone");
   const one: [string, ...unknown[]][] = [["scoop", 1], ["eat", 2, true, false, true], ["eat", 0, true, true, false], ["eat", 3, true, false, false], ["eat", 2, false, false, true], ["spill", 1], ["spill", 0.4], ["refuse"], ["tooLong"], ["half"], ["howl"], ["heart", true], ["heart", false], ["beg", 2], ["knock"], ["nibble"], ["begin"], ["sated", false], ["sated", true], ["leave"], ["curtain"], ["pane", 1, 0.5], ["sunrise", true], ["sunrise", false],
+    ["company", 2, true], ["company", 2, false], ["clink", 0, 0.2], ["clink", 0, 1], ["cheers", 0],
     ...(["moon", "wolf", "ghost", "king", "wind", "death", "baby", "sun"].map((s): [string, string] => ["arrive", s]))];
   const list = await all(one.map(([name, ...args]) => ({ name: [name, ...args].join(" "), scene: "moon", seconds: name === "sated" || name === "arrive" ? 5.5 : 3.6, solo: ["events"], events: [[0.2, name, ...args]], picture: true, wav: keep })));
   table(list);

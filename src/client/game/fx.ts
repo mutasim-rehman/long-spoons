@@ -44,6 +44,14 @@ export class Effects {
     }
     this.add({ s: kit.glow, x, y, life: 0.5, size: s * 0.8, grow: s * 4, fx: { add: true, light: good ? 0.5 : 0.2, tint: [1, 0.7, 0.32] } });
   }
+  /** Metal on metal. */
+  spark(x: number, y: number, n: number) {
+    const { s, kit } = this.v;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, v = (80 + Math.random() * 160) * s;
+      this.add({ s: kit.spark, x, y, vx: Math.sin(a) * v, vy: Math.cos(a) * v, drag: 3, life: 0.35 + Math.random() * 0.3, size: s * (0.35 + Math.random() * 0.4), spin: some(9), fx: { light: 1, warm: 1 } });
+    }
+  }
   /** Little bits of whatever was eaten. */
   crumbs(food: number, x: number, y: number, n = 6) {
     if (food === NONE) return;
