@@ -60,13 +60,13 @@ interface Line { weight: number; about: string; text: string }
 export function chronicle(n: NightRecord): Chronicle {
   const r = rng(n.seed ^ 0x6d6f7573);
   const seats = n.seats.map((s, i) => ({
-    ...s, i, a: s.name, A: s.epithet ? `${s.name} ${s.epithet}` : s.name,
+    ...s, i, a: s.name, A: /^(Friend|Keeper)/.test(s.epithet) ? `${s.name}, ${s.epithet},` : s.epithet ? `${s.name} ${s.epithet}` : s.name,
     gave: n.gave[i].reduce((x, y) => x + y, 0), got: n.gave.reduce((x, row) => x + row[i], 0),
   }));
   const fed = (id: StrangerId) => (n.strangers.find((s) => s.id === id)?.fed ?? 0) > 0.99;
   const all = seats.map((s) => s.gave), mean = all.reduce((x, y) => x + y, 0) / seats.length || 1;
   const guests: Line[] = [], names: Line[] = [];
-  const say = (weight: number, about: number, ...texts: string[]) => guests.push({ weight: weight + (seats[about].person ? 3 : 0) + r() * 2, about: String(about), text: pick(r, texts) });
+  const say = (weight: number, about: number, ...texts: string[]) => guests.push({ weight: weight + (seats[about].person ? 3 : 0) + r() * 2, about: String(about), text: pick(r, texts).replace(/,([.,])/g, "$1") });
 
   for (const s of seats) {
     const { A, a, i, gave, got, dropped } = s, best = Math.max(...n.gave[i].slice(0, 6)), b = seats[n.gave[i].indexOf(best)];

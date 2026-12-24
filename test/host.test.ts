@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { ASLEEP, Host, RATE } from "../src/shared/host.ts";
+import { GUEST_IDS } from "../src/client/glass/guests.ts";
+import { ASLEEP, Host, RATE, STANDING } from "../src/shared/host.ts";
 import { clean, rude } from "../src/shared/names.ts";
 import { type Act, encodeMove, type Msg, Who } from "../src/shared/protocol.ts";
-import { mouthOf, STRANGER } from "../src/shared/table.ts";
+import { ANIMALS, mouthOf, STRANGER } from "../src/shared/table.ts";
 
 const DT = 1 / RATE;
 function party(names: string[], seed = 7) {
@@ -72,10 +73,50 @@ describe("a table with company", () => {
     p.run(2);
     expect(Number.isFinite(p.host.table.seats[p.seat("A")].x)).toBe(true);
   });
-  test("cannot be flooded", () => {
+  test("cannot be flooded with hearts or crumbs", () => {
     const p = party(["A", "B"]);
-    for (let i = 0; i < 500; i++) p.host.act("A", { t: "thank", to: p.seat("B") });
-    expect(p.said("B", "thank").length).toBeLessThan(40);
+    for (let i = 0; i < 500; i++) {
+      p.host.act("A", { t: "thank", to: p.seat("B") });
+      p.host.act("A", { t: "spill", food: 1, x: 0, y: 0 });
+      p.host.step(0.002);
+    }
+    expect(p.said("B", "thank").length).toBeLessThan(8);
+    expect(p.said("B", "spill").length).toBeLessThan(8);
+  });
+  test("cannot be cheated with numbers written as words", () => {
+    const p = party(["A", "B"]), a = p.seat("A"), b = p.seat("B"), t = p.host.table;
+    const feed = (to: unknown, food: unknown) => { p.run(1); p.host.act("A", { t: "feed", to, food, wiggle: true } as unknown as Act); };
+    const stand = (at: number) => { const m = mouthOf(at); p.host.bytes("A", encodeMove(m.x, m.y, 1)); t.seats.forEach((s) => { s.full = 0.3; }); };
+    stand(a);
+    feed(a, 1);
+    feed(String(a), 1);
+    expect(t.seats[a].gave[a]).toBe(0);
+    stand(b);
+    for (const food of [-1, 1.5, "1", null, 99, Number.NaN]) feed(b, food);
+    expect(t.seats[a].gave[b]).toBe(0);
+    stand(b);
+    feed(b, 1);
+    expect(t.seats[a].gave[b]).toBe(1);
+    expect(p.said("B", "fed").every((m) => Number.isInteger(m.food) && m.food >= 0)).toBe(true);
+  });
+  test("only lets in animals it knows, with titles they earned", () => {
+    const p = party([]);
+    p.come("A", { guest: "constructor", epithet: "the Rude Words" });
+    p.come("B", { guest: "ghost", epithet: "the Generous" });
+    p.come("C", { guest: "frog", epithet: { toString: () => "the Generous" } as unknown as string });
+    const [a, b, c] = ["A", "B", "C"].map((n) => p.host.table.seats[p.seat(n)]);
+    expect([a.guest, a.epithet, b.guest, b.epithet, c.guest, c.epithet]).toEqual(["cat", "", "cat", "the Generous", "frog", ""]);
+    expect([...ANIMALS].sort()).toEqual([...GUEST_IDS].sort());
+  });
+  test("hangs up on anybody without a chair, once", () => {
+    const p = party(["A"]), gone: string[] = [];
+    p.host.onLeave = (id) => void gone.push(id);
+    p.host.join("lurker", { say: () => {}, show: () => {} });
+    for (let s = 0; s < STANDING + 3; s++) {
+      p.host.bytes("A", encodeMove(Math.sin(s) * 0.5, 0, 255));
+      p.run(1);
+    }
+    expect(gone).toEqual(["lurker"]);
   });
   test("lets sleepers go, and only sleepers", () => {
     const p = party(["A", "B"]);
@@ -108,6 +149,15 @@ describe("after the window goes up", () => {
     expect(t.phase).toBe("supper");
     expect(p.said("A", "ready").map((m) => m.from)).toEqual([p.seat("A"), p.seat("B")]);
   });
+  test("a newcomer doesn't cut the story short", () => {
+    const p = finish(["A"]), t = p.host.table;
+    p.run(1);
+    p.come("New", { fresh: true });
+    p.run(19);
+    expect(t.phase).toBe("window");
+    p.run(3);
+    expect(t.phase).toBe("supper");
+  });
   test("but not forever", () => {
     const p = finish(["A", "B"]);
     p.run(42);
@@ -115,7 +165,10 @@ describe("after the window goes up", () => {
   });
   test("the record knows who dropped what", () => {
     const p = party(["A"]), t = p.host.table;
-    for (let i = 0; i < 3; i++) p.host.act("A", { t: "spill", food: 2, x: 0, y: 0 });
+    for (let i = 0; i < 3; i++) {
+      p.host.act("A", { t: "spill", food: 2, x: 0, y: 0 });
+      p.run(1);
+    }
     while (t.phase === "supper") { t.seats[p.seat("A")].idle = 0; p.host.step(DT); }
     expect(t.record!.seats[p.seat("A")].dropped).toBe(3);
     expect(t.record!.spilled).toBe(3);

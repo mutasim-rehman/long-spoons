@@ -30,6 +30,7 @@ export class Table extends DurableObject<Env> {
   private left = 0;
   private warned = false;
   private told = { people: -1, at: 0 };
+  private readonly lines = new Map<string, WebSocket>();
 
   override async fetch(req: Request): Promise<Response> {
     this.name = req.headers.get("x-table") ?? "table";
@@ -41,6 +42,7 @@ export class Table extends DurableObject<Env> {
     ws.binaryType = "arraybuffer";
     ws.accept();
     const id = crypto.randomUUID(), host = this.host;
+    this.lines.set(id, ws);
     const send = (data: string | ArrayBuffer) => {
       try { ws.send(data); } catch { this.gone(id); }
     };
@@ -74,9 +76,14 @@ export class Table extends DurableObject<Env> {
       // Windows with nobody real in them are not worth hanging.
       if (r.seats.some((s) => s.person) && r.mouthfuls >= 12) this.ctx.waitUntil(hall(this.env).hang(r));
     };
+    host.onLeave = (id) => {
+      try { this.lines.get(id)?.close(1000, "Good night"); } catch { /* already gone */ }
+      this.gone(id);
+    };
     return host;
   }
   private gone(id: string) {
+    this.lines.delete(id);
     this.host?.leave(id);
     this.tell();
     if (this.host?.guests.size) return;

@@ -44,7 +44,9 @@ interface Brain {
 export interface Seat {
   who: Who; id: string; name: string; epithet: string; guest: string;
   full: number; want: number; x: number; y: number; food: number;
-  idle: number; fresh: boolean; ready: boolean; sat: number; beg: number; last: number;
+  idle: number; fresh: boolean; ready: boolean; sat: number; beg: number;
+  /** When they last fed, thanked and spilled, so nobody can do it a hundred times a second. */
+  last: number; bowed: number; slipped: number;
   gave: number[]; got: number[]; wrong: number; spilled: number; thanked: number; starved: number;
   brain: Brain | null;
 }
@@ -54,6 +56,9 @@ const VILLAGERS: [string, string][] = [
   ["Etta", "fox"], ["Idris", "lion"], ["Zaynab", "cat"], ["Kofi", "bear"], ["Mei", "hare"], ["Ines", "fox"], ["Ravi", "goat"],
   ["Pip", "frog"], ["Nan", "owl"], ["Osbert", "goose"], ["Ysolde", "lion"], ["Gil", "hedgehog"], ["Runa", "hedgehog"],
 ];
+
+/** Every animal a person can be. */
+export const ANIMALS: ReadonlySet<string> = new Set(VILLAGERS.map(([, animal]) => animal));
 
 export class Table {
   phase: Phase = "idle";
@@ -98,7 +103,7 @@ export class Table {
     const m = mouthOf(i);
     return {
       who: Who.EMPTY, id: "", name: "", epithet: "", guest: "cat", full: 0.6, want: NONE, x: m.x * 0.45, y: m.y * 0.45, food: NONE,
-      idle: 0, fresh: false, ready: false, sat: 0, beg: 0, last: -9, gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0),
+      idle: 0, fresh: false, ready: false, sat: 0, beg: 0, last: -9, bowed: -9, slipped: -9, gave: Array(SEATS).fill(0), got: Array(SEATS).fill(0),
       wrong: 0, spilled: 0, thanked: 0, starved: 0, brain: null,
     };
   }
@@ -151,8 +156,8 @@ export class Table {
     const old = this.seats[i];
     this.seats[i] = { ...this.blank(i), who: Who.PERSON, id, name, epithet, guest, fresh, sat: this.clock, full: fresh ? 0.34 : 0.55, x: old.x, y: old.y };
     if (i === prefer) Object.assign(this.seats[i], { gave: old.gave, got: old.got, full: old.full });
-    // Nobody's first sight of the game should be someone else's results.
-    if (fresh && this.phase === "window") this.until = Math.min(this.until, this.clock + 7);
+    // Nobody's first sight of the game should be somebody else's results for long. But let the others finish the story first.
+    if (fresh && this.phase === "window") this.until = Math.min(this.until, Math.max(this.clock + 6, this.until - WINDOW_TIME + 22));
     // Somebody who was alone and dropped out comes back to the same night, exactly where it stopped.
     if (i === prefer && this.paused) this.phase = this.paused;
     if (first && this.phase === "idle") this.begin();
@@ -182,7 +187,8 @@ export class Table {
 
   thank(i: number, to: number) {
     const s = this.seats[i];
-    if (!s?.who || !this.seats[to]?.who || i === to) return;
+    if (!s?.who || !this.seats[to]?.who || i === to || this.clock - s.bowed < 0.2) return;
+    s.bowed = this.clock;
     s.thanked++;
     s.idle = 0;
     this.out.push({ t: "thank", from: i, to });
@@ -196,7 +202,8 @@ export class Table {
   }
   spill(i: number, food: number, x: number, y: number) {
     const s = this.seats[i];
-    if (this.phase !== "supper" || !s?.who || food >= FOODS.length || !Number.isFinite(x + y)) return;
+    if (this.phase !== "supper" || !s?.who || food >= FOODS.length || !Number.isFinite(x + y) || this.clock - s.slipped < 0.3) return;
+    s.slipped = this.clock;
     s.spilled++;
     this.spilled++;
     this.out.push({ t: "spill", from: i, food, x: clamp(x, -2, 2), y: clamp(y, -2, 2), count: this.spilled });

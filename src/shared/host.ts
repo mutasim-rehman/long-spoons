@@ -1,18 +1,23 @@
 import { FOODS } from "./foods.ts";
+import { earned } from "./epithets.ts";
 import { clean } from "./names.ts";
 import { type Act, decodeMove, encodeTick, type Msg, type NightRecord, Who } from "./protocol.ts";
-import { mouthOf, SEATS, STRANGER, Table } from "./table.ts";
+import { ANIMALS, mouthOf, SEATS, STRANGER, Table } from "./table.ts";
 
 /** Steps per second. Everything between steps is drawn by the browser. */
 export const RATE = 12;
 /** Seconds without moving before someone nods off, and before a villager takes the chair. */
 export const ASLEEP = 70;
+/** Seconds a line may stay open without a chair. Lids get closed and tabs get forgotten, and a table with nobody at it should sleep. */
+export const STANDING = 20;
+/** People can send whatever they like. This lets through whole numbers from 0 up to `n`, and nothing else. */
+const within = (v: unknown, n: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < n;
 
 export interface Guest {
   say(m: Msg): void;
   show(tick: ArrayBuffer): void;
 }
-interface Seated { guest: Guest; tokens: number; key: string }
+interface Seated { guest: Guest; tokens: number; key: string; standing: number }
 
 /**
  * Runs one table for the people at it. The server and the browser both use this class,
@@ -24,6 +29,7 @@ export class Host {
   /** Which chair each person had, in case they come back. */
   private readonly chairs = new Map<string, number>();
   onNight: (r: NightRecord) => void = () => {};
+  /** They nodded off, or never sat down. Time to hang up. */
   onLeave: (id: string) => void = () => {};
 
   constructor(seed: number, readonly code: string, now: () => number = Date.now) {
@@ -31,7 +37,7 @@ export class Host {
   }
 
   join(id: string, guest: Guest) {
-    this.guests.set(id, { guest, tokens: 30, key: "" });
+    this.guests.set(id, { guest, tokens: 30, key: "", standing: 0 });
   }
 
   leave(id: string) {
@@ -53,7 +59,7 @@ export class Host {
         g.key = String(a.key ?? "").slice(0, 24);
         // The old line may not know it is dead yet. The new one wins.
         if (g.key) for (const [other, o] of [...this.guests]) if (other !== id && o.key === g.key) this.leave(other);
-        const seat = t.sit(id, clean(a.name), clean(a.epithet ?? "", 32), String(a.guest).slice(0, 12), !!a.fresh, this.chairs.get(g.key) ?? -1);
+        const seat = t.sit(id, clean(a.name), earned(a.epithet), ANIMALS.has(a.guest) ? a.guest : "cat", !!a.fresh, this.chairs.get(g.key) ?? -1);
         if (seat < 0) g.guest.say({ t: "full" });
         else {
           this.flush(id);
@@ -65,9 +71,9 @@ export class Host {
     }
     if (me < 0) return;
     if (a.t === "stand") t.leave(id);
-    else if (a.t === "feed" && this.near(me, a.to)) t.feed(me, a.to, a.food, !!a.wiggle);
-    else if (a.t === "spill" && a.food < FOODS.length) t.spill(me, a.food, a.x, a.y);
-    else if (a.t === "thank") t.thank(me, a.to);
+    else if (a.t === "feed" && within(a.to, SEATS) && within(a.food, FOODS.length) && this.near(me, a.to)) t.feed(me, a.to, a.food, !!a.wiggle);
+    else if (a.t === "spill" && within(a.food, FOODS.length)) t.spill(me, a.food, a.x, a.y);
+    else if (a.t === "thank" && within(a.to, SEATS)) t.thank(me, a.to);
     else if (a.t === "beg") t.beg(me);
     else if (a.t === "ready") t.ready(me);
     this.flush();
@@ -75,7 +81,6 @@ export class Host {
 
   /** A spoon has to be at a mouth to feed it. Generous, because the network is late. */
   private near(from: number, to: number) {
-    if (!(to >= 0 && to < SEATS)) return false;
     const s = this.table.seats[from], m = mouthOf(to);
     return Math.hypot(s.x - m.x, s.y - m.y) < 0.75;
   }
@@ -92,6 +97,13 @@ export class Host {
     for (const g of this.guests.values()) g.tokens = Math.min(60, g.tokens + dt * 40);
     t.step(dt);
     this.flush();
+    for (const [id, g] of [...this.guests]) {
+      g.standing = t.seatOf(id) < 0 ? g.standing + dt : 0;
+      if (g.standing > STANDING) {
+        g.standing = -Infinity;
+        this.onLeave(id);
+      }
+    }
     for (let i = 0; i < STRANGER; i++) {
       const s = t.seats[i];
       if (s.who !== Who.PERSON || s.idle < ASLEEP) continue;
