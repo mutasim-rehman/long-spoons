@@ -23,6 +23,8 @@ export const TOGETHER = 1.7;
 const WINDOW_TIME = 40;
 /** This many taps make a toast. */
 const TAPS = 2;
+/** How often the Mouse finds the courage to come without being asked. */
+const BRAVE = 0.12;
 
 export const seatAngle = (seat: number) => (seat / SEATS) * TAU;
 export const mouthOf = (seat: number) => ({ x: Math.sin(seatAngle(seat)) * MOUTH_R, y: Math.cos(seatAngle(seat)) * MOUTH_R });
@@ -92,6 +94,9 @@ export class Table {
   private half: { from: number; food: number; at: number } | null = null;
   private lit = 0;
   private litFor = 0;
+  /** Somebody asked the mouse to supper tonight. If there was no chair left, he comes tomorrow. */
+  private asked = false;
+  private invited = false;
   /** For each pair of chairs: how, where and when their spoons last touched, and how often they have drunk to each other. */
   private readonly pairs = Array.from({ length: SEATS * SEATS }, () => ({ apart: false, taps: 0, at: -9, x: 0, y: 0, food: 0, toast: -9, times: 0 }));
 
@@ -209,9 +214,27 @@ export class Table {
     const s = this.seats[i];
     if (this.phase !== "supper" || !s?.who || food >= FOODS.length || !Number.isFinite(x + y) || this.clock - s.slipped < 0.3) return;
     s.slipped = this.clock;
+    if (this.stranger === "mouse" && !this.sated) {
+      // For once, somebody was hoping for that.
+      this.out.push({ t: "spill", from: i, food, x: clamp(x, -2, 2), y: clamp(y, -2, 2), count: this.spilled });
+      return this.serve(i, food, 1);
+    }
     s.spilled++;
     this.spilled++;
     this.out.push({ t: "spill", from: i, food, x: clamp(x, -2, 2), y: clamp(y, -2, 2), count: this.spilled });
+  }
+
+  /** Somebody offers the mouse a chair. He takes the next one going. */
+  invite(i: number) {
+    if (this.phase !== "supper" || this.seats[i]?.who !== Who.PERSON || this.asked) return;
+    this.asked = true;
+    // Perhaps he was coming anyway. If not, the Moon and the Sun keep their chairs, but the two in between can wait.
+    const next = (free: (h: Hour, n: number) => boolean) => this.hours.findIndex((h, n) => n > this.hour && free(h, n));
+    let hour = next((h) => h.stranger === "mouse");
+    if (hour < 0) hour = next((_, n) => n > 1 && n < this.hours.length - 1);
+    if (hour < 0) this.invited = true;
+    else this.hours = this.hours.map((h, n) => (n === hour ? { ...h, stranger: "mouse" } : h));
+    this.out.push({ t: "invited", from: i, hour });
   }
 
   private pair(i: number, j: number) {
@@ -253,7 +276,11 @@ export class Table {
 
   begin() {
     this.phase = "supper";
-    const middle = shuffle(this.r, WANDERERS).slice(0, 2);
+    const middle: StrangerId[] = shuffle(this.r, WANDERERS).slice(0, 2);
+    // Never on anybody's first night. He is a better surprise once you have read what he writes.
+    if (this.invited) middle[0] = "mouse";
+    else if (this.r() < BRAVE && !this.seats.some((s) => s.fresh)) middle[1] = "mouse";
+    this.asked = this.invited = false;
     for (const p of this.pairs) p.times = 0;
     this.hours = [
       { stranger: null, length: 30 },
@@ -414,7 +441,7 @@ export class Table {
     let from = this.dishes;
     if (i === STRANGER) {
       const who = this.hours[this.hour]?.stranger;
-      if (!who || who === "wolf" || who === "ghost" || who === "baby" || who === "sun") return NONE;
+      if (!who || who === "wolf" || who === "ghost" || who === "baby" || who === "mouse" || who === "sun") return NONE;
       const likes = STRANGERS[who].likes.map(foodIndex);
       if (likes.length) from = this.dishes.filter((d) => likes.includes(d));
     }
@@ -442,6 +469,9 @@ export class Table {
         this.royal = 3.6;
       } else if (who === "baby") {
         if (!wiggle) return no("shut");
+      } else if (who === "mouse") {
+        // He has never been fed by hand and is not going to start now.
+        return no("shut");
       } else if (who === "ghost") {
         if (!this.half || this.half.from === from) {
           this.half = { from, food, at: this.clock };
@@ -455,18 +485,7 @@ export class Table {
         if (food === m.want) m.want = this.crave(STRANGER);
         else worth = 0.4;
       }
-      this.rage = 0;
-      m.full = Math.min(1, m.full + worth / this.bites);
-      this.count(from, to, food, worth >= 1, m.full);
-      if (m.full >= 0.995) {
-        m.full = 1;
-        m.want = NONE;
-        this.sated = true;
-        this.dawnAt = this.clock;
-        for (let i = 0; i < STRANGER; i++) this.seats[i].full = Math.min(1, this.seats[i].full + 0.3);
-        this.out.push({ t: "sated" });
-      }
-      return;
+      return this.serve(from, food, worth);
     }
     if (this.kingWaits) return no("king");
     if (m.full > STUFFED) return no("stuffed");
@@ -481,6 +500,21 @@ export class Table {
     this.count(from, to, food, good, m.full);
   }
   private repay: { to: number; by: number } | null = null;
+
+  /** The stranger swallows something. A full stranger cheers up the whole table. */
+  private serve(from: number, food: number, worth: number) {
+    const m = this.seats[STRANGER];
+    this.rage = 0;
+    m.full = Math.min(1, m.full + worth / this.bites);
+    this.count(from, STRANGER, food, worth >= 1, m.full);
+    if (m.full < 0.995) return;
+    m.full = 1;
+    m.want = NONE;
+    this.sated = true;
+    this.dawnAt = this.clock;
+    for (let i = 0; i < STRANGER; i++) this.seats[i].full = Math.min(1, this.seats[i].full + 0.3);
+    this.out.push({ t: "sated" });
+  }
 
   private count(from: number, to: number, food: number, good: boolean, full: number) {
     this.mouthfuls++;
@@ -531,7 +565,7 @@ export class Table {
         b.state = "carry";
       }
     } else {
-      const t = this.seats[b.to], p = mouthOf(b.to);
+      const t = this.seats[b.to], p = mouthOf(b.to), mouse = b.to === STRANGER && this.stranger === "mouse";
       const gone = !t.who || (b.to === STRANGER ? this.sated || !this.stranger : t.full > STUFFED);
       if (gone || (this.kingWaits && b.to !== STRANGER) || (b.to === STRANGER && this.stranger === "king" && t.want !== s.food)) {
         s.food = NONE;
@@ -540,7 +574,12 @@ export class Table {
         return;
       }
       if (b.state === "carry") {
-        if (go(p.x * 0.93, p.y * 0.93) > 0.11) return;
+        if (go(p.x * (mouse ? 0.58 : 0.93), p.y * (mouse ? 0.58 : 0.93)) > 0.11) return;
+        if (mouse) {
+          b.state = "wiggle";
+          b.shake = 0.7;
+          return;
+        }
         if (b.to === STRANGER && this.stranger === "ghost") {
           b.state = "hover";
           b.shake = 0;
@@ -559,11 +598,12 @@ export class Table {
         if (!(this.half && this.half.from !== i) && !(company && b.shake > 3.2) && b.shake < 7) return;
       } else {
         b.shake -= dt;
-        const side = Math.sin(this.clock * 17) * 0.16;
-        go(p.x * 0.88 + p.y * side, p.y * 0.88 - p.x * side);
+        const side = Math.sin(this.clock * 17) * 0.16, far = mouse ? 0.58 : 0.88;
+        go(p.x * far + p.y * side, p.y * far - p.x * side);
         if (b.shake > 0) return;
       }
-      this.feed(i, b.to, s.food, true);
+      if (mouse) this.spill(i, s.food, s.x, s.y);
+      else this.feed(i, b.to, s.food, true);
       if (this.repay?.by === i && this.repay.to === b.to) this.repay = null;
       s.food = NONE;
       b.state = "rest";

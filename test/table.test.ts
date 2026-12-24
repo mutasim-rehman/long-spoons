@@ -184,6 +184,29 @@ describe("strangers", () => {
     expect(t.out.at(-1)).toMatchObject({ t: "fed", to });
   });
 
+  it("the Mouse eats only what falls", () => {
+    const { t, me } = until("mouse"), dropped = t.spilled;
+    t.feed(me, STRANGER, 0, true);
+    expect(t.out.at(-1)).toMatchObject({ t: "refuse", why: "shut" });
+    expect(t.seats[STRANGER].full).toBe(0);
+    t.step(0.4);
+    t.spill(me, 0, 0, 0);
+    expect(t.seats[STRANGER].full).toBeGreaterThan(0);
+    expect(t.out.slice(-2)).toMatchObject([{ t: "spill", from: me }, { t: "fed", from: me, to: STRANGER }]);
+    // Nobody is told off for it, and once he has had enough a spill is a spill again.
+    expect([t.spilled, t.seats[me].spilled]).toEqual([dropped, 0]);
+    for (let i = 0; i < 30; i++) { t.step(0.4); t.spill(me, 0, 0, 0); }
+    expect(t.seats[STRANGER].full).toBe(1);
+    expect(t.spilled).toBeGreaterThan(dropped);
+  });
+
+  it("villagers know how to feed the Mouse", () => {
+    const { t } = until("mouse");
+    for (const s of t.seats) if (s.brain) s.brain.wait = 0.5;
+    run(t, 30);
+    expect(t.seats[STRANGER].full).toBeGreaterThan(0.1);
+  });
+
   it("the baby only opens for a wiggled spoon", () => {
     const { t, me } = until("baby");
     t.feed(me, STRANGER, 0, false);
@@ -191,6 +214,54 @@ describe("strangers", () => {
     t.step(0.3);
     t.feed(me, STRANGER, 0, true);
     expect(t.seats[STRANGER].full).toBeGreaterThan(0);
+  });
+});
+
+describe("a chair for the mouse", () => {
+  const at = (hour: number) => {
+    const { t, me } = seated(21);
+    t.hours = t.hours.map((h) => (h.stranger === "mouse" ? { ...h, stranger: "wolf" as const } : h));
+    for (let i = 0; i < 250 * 12 && t.hour < hour; i++) t.step(1 / 12);
+    t.out.length = 0;
+    return { t, me };
+  };
+  it("he takes the next one free, tonight if he can", () => {
+    for (const [hour, chair] of [[0, 2], [1, 2], [2, 3]]) {
+      const { t, me } = at(hour);
+      t.invite(me);
+      expect(t.out).toEqual([{ t: "invited", from: me, hour: chair }]);
+      expect(t.hours.map((h) => h.stranger).indexOf("mouse")).toBe(chair);
+      expect([t.hours[1].stranger, t.hours[4].stranger]).toEqual(["moon", "sun"]);
+      // Asking twice is polite, but it changes nothing.
+      t.invite(me);
+      expect(t.out).toHaveLength(1);
+    }
+  });
+  it("he says yes even if he was coming anyway", () => {
+    const { t, me } = at(0);
+    t.hours[3] = { ...t.hours[3], stranger: "mouse" };
+    t.invite(me);
+    expect(t.out).toEqual([{ t: "invited", from: me, hour: 3 }]);
+    expect(t.hours[2].stranger).not.toBe("mouse");
+  });
+  it("he comes tomorrow if tonight is full", () => {
+    const { t, me } = at(3);
+    t.invite(me);
+    t.invite(me);
+    expect(t.out).toEqual([{ t: "invited", from: me, hour: -1 }]);
+    for (let i = 0; i < 200 * 12 && t.hour; i++) t.step(1 / 12);
+    expect(t.hours[2].stranger).toBe("mouse");
+  });
+  it("villagers never ask him, and he never surprises a newcomer", () => {
+    let came = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const { t, me } = seated(seed, true);
+      t.invite((me + 1) % STRANGER);
+      expect(t.hours.some((h) => h.stranger === "mouse")).toBe(false);
+      if (seated(seed).t.hours.some((h) => h.stranger === "mouse")) came++;
+    }
+    expect(came).toBeGreaterThan(8);
+    expect(came).toBeLessThan(45);
   });
 });
 

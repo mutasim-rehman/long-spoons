@@ -21,6 +21,8 @@ export class Effects {
   private mess: Mess[] = [];
   readonly mouse = { x: 0.3, y: -0.9, face: 1, fat: 0, eaten: 0, chew: 0, out: 0, run: 0 };
   onMunch: () => void = () => {};
+  /** Tonight he has a chair, so he is not under the table. */
+  seated = false;
 
   constructor(private readonly v: View) {}
 
@@ -80,6 +82,11 @@ export class Effects {
     this.say("z", x + some(10), y, { life: 2, size: 0.55 + Math.random() * 0.4, rise: 40, colour: "#bcd4ff" });
   }
 
+  /** Somebody at the table catches it before it lands. */
+  toss(food: number, x0: number, y0: number, x: number, y: number) {
+    this.add({ s: this.v.kit.foods[food], x: x0, y: y0, life: 0.62, size: this.v.fs * 0.72, fx: { light: 0.55, warm: 0.6 }, to: { x, y, x0, y0, bend: x0 < x ? -0.3 : 0.3 } });
+  }
+
   /** Food lands on the cloth. `x`, `y` in shared table space. */
   drop(food: number, x: number, y: number) {
     const d = Math.hypot(x, y), k = d > 1.12 ? 1.12 / d : 1;
@@ -112,7 +119,7 @@ export class Effects {
 
   /** The mouse comes out for dropped food, eats it, and is never quite the same size again. */
   private scurry(dt: number) {
-    const m = this.mouse, meal = this.mess.find((q) => q.age > 0.7);
+    const m = this.mouse, meal = this.seated ? undefined : this.mess.find((q) => q.age > 0.7);
     for (const q of this.mess) q.age += dt;
     const edge = Math.atan2(m.x, m.y), hx = Math.sin(edge) * 1.02, hy = Math.cos(edge) * 1.02;
     const tx = meal ? meal.x : hx, ty = meal ? meal.y : hy, dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);

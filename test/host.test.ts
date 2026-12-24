@@ -73,6 +73,14 @@ describe("a table with company", () => {
     p.run(2);
     expect(Number.isFinite(p.host.table.seats[p.seat("A")].x)).toBe(true);
   });
+  test("passes on an invitation to the mouse", () => {
+    const p = party(["A", "B"]);
+    p.host.act("B", { t: "invite" });
+    p.host.act("B", { t: "invite" });
+    p.run(1);
+    expect(p.said("A", "invited")).toMatchObject([{ from: p.seat("B") }]);
+    expect(p.host.table.hours.some((o) => o.stranger === "mouse")).toBe(true);
+  });
   test("cannot be flooded with hearts or crumbs", () => {
     const p = party(["A", "B"]);
     for (let i = 0; i < 500; i++) {

@@ -75,6 +75,7 @@ export class Host {
     else if (a.t === "spill" && within(a.food, FOODS.length)) t.spill(me, a.food, a.x, a.y);
     else if (a.t === "thank" && within(a.to, SEATS)) t.thank(me, a.to);
     else if (a.t === "beg") t.beg(me);
+    else if (a.t === "invite") t.invite(me);
     else if (a.t === "ready") t.ready(me);
     this.flush();
   }

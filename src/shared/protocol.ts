@@ -60,6 +60,8 @@ export type Msg =
   | { t: "beg"; from: number }
   /** Two spoons met twice in a row. That is no accident. */
   | { t: "cheers"; a: number; b: number }
+  /** Somebody offered the mouse a chair. `hour` is when he will come, or -1 if tonight is full. */
+  | { t: "invited"; from: number; hour: number }
   | { t: "begin"; table: TableState }
   | { t: "window"; record: NightRecord; until: number }
   | { t: "ready"; from: number; until: number }
@@ -75,6 +77,7 @@ export type Act =
   | { t: "spill"; food: number; x: number; y: number }
   | { t: "thank"; to: number }
   | { t: "beg" }
+  | { t: "invite" }
   /** Had a good look at the window. The next night starts early once everybody has. */
   | { t: "ready" }
   | { t: "ping"; at: number };

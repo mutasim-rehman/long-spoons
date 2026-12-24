@@ -23,7 +23,10 @@ const OPENERS = [
   "Six sat down to supper. Seven, counting me. Nobody counted me.",
   "It snowed. There was soup. I will come to the soup.",
   "Let it be written that I was not offered a chair.",
+  "Nobody has ever asked me to sit down. I am easy to ask. I am right there on the tablecloth.",
 ];
+/** For the nights he did get one. */
+const SEATED = ["I saw most of this from under the table. The rest I saw from a chair.", "This is a true account, and some of it was written sitting down."];
 
 const FED: Record<StrangerId, string[]> = {
   moon: ["The Moon came in thin and left round.", "They filled up the Moon. I can now see how dusty it is under here.", "The Moon ate until she shone. I had to move to a darker corner."],
@@ -33,6 +36,7 @@ const FED: Record<StrangerId, string[]> = {
   wind: ["Somebody let the Wind in. They fed him until he died down.", "The Wind sat down to eat, which nobody has seen before, or strictly speaking saw."],
   death: ["Death had cake. He looked at me, I looked at him, and we left it at that.", "Death came, off duty, and had seconds. Nobody hurried him.", "Death ate honey and told a joke. It was a good joke. It went on forever."],
   baby: ["Somebody left a baby. It ate, and slept, and nobody has moved since.", "The Baby wanted the spoon to dance. Grown people danced their spoons.", "The Baby ate for as long as the spoon was a boat."],
+  mouse: ["Somebody pulled out a chair, and it was for me. I am writing this from the chair.", "Tonight I was a guest. Everybody spilled things on purpose. I had to stop writing for a moment.", "They gave me a chair. I had prepared some words in case this ever happened, but I ate instead."],
   sun: ["Then everybody fed the Sun, and she got up.", "Then they all fed the Sun at once. That is all a morning is.", "At the end the Sun had her breakfast, and it was morning, and nobody had fed themselves."],
 };
 const UNFED: Record<StrangerId, string[]> = {
@@ -43,6 +47,7 @@ const UNFED: Record<StrangerId, string[]> = {
   wind: ["Somebody let the Wind in. He took two hats and most of the soup.", "The Wind left in a temper. My front door is now at the back."],
   death: ["Death left hungry. We are all being careful on the stairs.", "Death went without his cake. He wrote something down."],
   baby: ["Somebody left a baby. It would not eat. I have moved house.", "The Baby would not open its mouth, except in the other way."],
+  mouse: ["They gave me a chair, and then they were careful. Of all the nights to be careful.", "I had a chair for a while. I know the way back down."],
   sun: ["They nearly fed the Sun. She got up on one elbow. It was a grey morning.", "The Sun stayed in bed, so the morning came without her."],
 };
 const NIGHTS: Partial<Record<StrangerId, [fed: string[], unfed: string[]]>> = {
@@ -52,6 +57,7 @@ const NIGHTS: Partial<Record<StrangerId, [fed: string[], unfed: string[]]>> = {
   king: [["The Night the King Said Thank You", "The King's First Hot Supper", "The Night the King Behaved"], ["The Night of the Royal Sulk", "The Night of the Spoon Tax"]],
   wind: [["The Night the Wind Sat Down", "The Night the Wind Was Polite"], ["The Night We Lost Two Hats", "The Night the Door Would Not Shut"]],
   death: [["The Night Death Had Cake", "Death's Night Off", "The Night Death Told a Joke"], ["The Night Death Checked His List", "The Night Nobody Used the Stairs"]],
+  mouse: [["The Night I Had a Chair", "The Night of the Seventh Chair", "The Night I Was Invited"], ["The Night I Went Back Under", "The Night Everybody Was Careful"]],
   baby: [["The Night Nobody Dared Move", "The Night of the Dancing Spoon", "The Night the Spoon Was a Boat"], ["The Night Nobody Slept", "The Night of the Unhappy Baby"]],
 };
 
@@ -89,6 +95,7 @@ export function chronicle(n: NightRecord): Chronicle {
     else if (got <= 4 && n.spilled > got) say(6, i, `${A} was fed ${times(got)}. I was fed more than that, and I was not invited.`);
     else if (got === Math.max(...seats.map((q) => q.got)) && got >= 12) say(3, i, `${A} was fed ${times(got)}. There was a queue.`, `${A} ate ${spoonfuls(got)} and gave thanks for some of them.`);
   }
+
   if (n.toast) {
     const [i, j, k] = n.toast, [one, two] = seats[i].person ? [seats[i], seats[j]] : [seats[j], seats[i]];
     say(5 + Math.min(4, k), one.i, `${one.a} and ${two.a} knocked their spoons together ${times(k)}. I took cover each time.`, `${one.a} and ${two.a} drank to each other ${times(k)}, with spoons. There was nothing in them. I checked.`, `${one.a} and ${two.a} said cheers ${times(k)}. Nothing fell. I was ready.`);
@@ -113,7 +120,7 @@ export function chronicle(n: NightRecord): Chronicle {
   const title = draw(r, names);
   // If the night is named after a visitor, the story has to mention them.
   for (const v of visits) if (v.about === title?.about) v.weight += 9;
-  const people = top(guests, 2), lines = [...(people.length < 2 || r() < 0.4 ? [pick(r, OPENERS)] : []), ...people, ...top(visits, 1)];
+  const people = top(guests, 2), lines = [...(people.length < 2 || r() < 0.4 ? [pick(r, n.strangers.some((s) => s.id === "mouse" && s.fed > 0.99) ? SEATED : OPENERS)] : []), ...people, ...top(visits, 1)];
   lines.push(sun > 0.99 ? pick(r, FED.sun) : UNFED.sun[sun > 0.5 ? 0 : 1]);
   const S = Cap(spoonfuls(n.spilled));
   lines.push(

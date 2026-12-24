@@ -776,6 +776,64 @@ export const VISITORS: Record<string, GuestArt> = {
     mouth: { x: 0, y: 29, w: 9 },
   },
 
+  mouse: {
+    name: "The Mouse", article: "", skin: "#c6af93",
+    body(g) {
+      const p = sym([[0, 30], [26, 33], [52, 52], [66, 82], [70, 110, 1], [0, 110]]);
+      g.glass(p, "#b89f82", { self: 0.1, box: [-70, 30, 140, 80] });
+      g.inside(p, () => {
+        // His good waistcoat. His only waistcoat.
+        g.twice(() => {
+          g.pane(shape([[1, 62, 1], [18, 34, 1], [44, 40], [54, 72], [56, 120, 1], [1, 120, 1]]), "#0f8a4d", LW * 0.8, { box: [0, 34, 56, 86], vary: 1.4 });
+          g.brush([[34, 46], [40, 70], [38, 104]], 2.8, 0.6);
+        });
+        for (const y of [84, 98]) g.pane(circle(0, y, 4.4), C.gold, LW * 0.5, { self: 0.3 });
+      });
+      g.lead(p, LW);
+      // And a napkin, because he has watched how it is done.
+      const cloth = sym([[0, 34], [25, 35], [31, 54], [17, 70], [0, 82, 1]]);
+      g.glass(cloth, "#fbf6e6", { self: 0.18 });
+      g.inside(cloth, () => {
+        for (let i = -2; i <= 2; i++) g.glass(polygon([[i * 13 - 2.4, 30], [i * 13 + 2.4, 30], [i * 13 + 2.4, 90], [i * 13 - 2.4, 90]]), C.rose, { self: 0.12 });
+        for (let j = 0; j < 4; j++) g.glass(polygon([[-40, 41 + j * 12], [40, 41 + j * 12], [40, 45.5 + j * 12], [-40, 45.5 + j * 12]]), C.ruby, { self: 0.12 });
+      });
+      g.lead(cloth, LW * 0.8);
+    },
+    ear: {
+      x: 37, y: -33, box: [-28, -52, 74, 74],
+      draw(g) {
+        g.pane(circle(8, -14, 31), "#b0977a", LW);
+        g.pane(circle(6, -11, 20), "#efb3a8", LW * 0.6, { self: 0.12 });
+        g.brush([[0, 2], [6, -8], [16, -16]], 2.6, 0.6);
+      },
+    },
+    box: [-84, -100, 168, 160],
+    head(g) {
+      // The pen he writes all this down with.
+      feather(g, 12, -34, -0.35, 1.25, "#f6f3e6");
+      const f = sym([[0, -45], [22, -43], [41, -26], [45, -4], [35, 16], [20, 32], [0, 41]]);
+      g.glass(f, "#c9b297", { self: skinSelf, box: [-45, -45, 90, 86] });
+      g.inside(f, () => {
+        g.pane(sym([[0, -6], [10, 0], [22, 12], [40, 60, 1], [0, 60]]), "#eee2cd", LW * 0.6, { self: skinSelf });
+        g.twice(() => {
+          g.brush([[46, 0], [38, 4], [33, 10]], 2.6, 0.6);
+          g.brush([[10, -43], [9, -36], [6, -31]], 2.6, 0.6);
+        });
+      });
+      g.lead(f, LW);
+      whiskers(g, 15, 17, 48);
+      // Spectacles, for the small print.
+      g.pane(polygon([[-8, -13], [8, -13], [8, -8.5], [-8, -8.5]]), C.gold, 2, { self: 0.3 });
+      for (const [x, y, r] of VISITORS.mouse.eyes) g.pane(circle(x, y, r * 1.42), C.gold, 2.6, { self: 0.3 });
+      sockets(g, VISITORS.mouse.eyes, "#fffdf2");
+      brows(g, 19, -31, 4);
+      g.pane(shape([[-9, 11], [0, 7], [9, 11], [5, 18], [0, 20], [-5, 18]]), "#e8737a", 2.8, { self: 0.28 });
+      g.brush([[0, 19], [0, 25]], 2, 0.9, 0.8);
+    },
+    eyes: [[-19, -9, 12], [19, -9, 12]],
+    mouth: { x: 0, y: 24, w: 10 },
+  },
+
   sun: {
     name: "The Sun", article: "", skin: "#ffd65c",
     body() {},

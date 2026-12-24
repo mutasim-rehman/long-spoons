@@ -10,7 +10,7 @@ import { type Chord, fit, type Scene, scale, STYLES, tune, WEIGHT } from "./scor
 const PAN = [0, 0.4, 0.6, 0.3, -0.3, -0.6, -0.4];
 /** A choir, spread by chair: your own voice is in the middle. */
 const VOICE = [62, 55, 67, 74, 70, 50, 62], SIZE = [1.14, 0.94, 1.14, 1.14, 1.14, 0.94, 0.94];
-const STRANGERS_VOICE: Record<StrangerId, number> = { moon: 74, wolf: 40, ghost: 76, king: 45, wind: 81, death: 36, baby: 74, sun: 62 };
+const STRANGERS_VOICE: Record<StrangerId, number> = { moon: 74, wolf: 40, ghost: 76, king: 45, wind: 81, death: 36, baby: 74, mouse: 86, sun: 62 };
 
 /** How each chair is doing, counted from yours. */
 export interface Mouth { full: number; open: number; here: boolean; /** The stranger sits here. */ guest: boolean }
@@ -270,6 +270,9 @@ export class Sound {
   cheers(pan: number) {
     this.play((b, t) => [0, 5, 10, 17].forEach((up, i) => b.bell(fit(this.chord, 74 + up), { at: t + i * 0.06, gain: 0.2 - i * 0.02, pan })));
   }
+  squeak() {
+    this.play((b, t) => b.tone({ at: t, gain: 0.07, pan: 0.1, room: 0.2 }, { notes: [[0, 90], [0.05, 97], [0.12, 94]], length: 0.15, attack: 0.008, release: 0.05, cut: 7000 }));
+  }
   knock() {
     this.play((b, t) => [0, 0.27, 0.54].forEach((d) => {
       const h = { at: t + d, room: 0.6, pan: PAN[this.chair] };
@@ -297,6 +300,11 @@ export class Sound {
       } else if (who === "baby") {
         bells([84, 88, 91, 88, 84], 0.14, 0.1);
         b.tone({ at: t + 0.85, gain: 0.14, pan }, { notes: [[0, 76], [0.14, 80], [0.5, 74]], length: 0.55, wave: "throat", vowel: true, attack: 0.03, release: 0.15, shake: 30 });
+      } else if (who === "mouse") {
+        // Small feet across the table, a pause to straighten his waistcoat, and a word.
+        for (let i = 0; i < 9; i++) b.air({ at: t + i * 0.062, gain: 0.22, pan: -pan + (i / 8) * 2 * pan }, { from: 3200 + (i % 2) * 900, to: 1800, length: 0.01 });
+        [74, 77, 81].forEach((m, i) => b.pluck(m, { at: t + 0.72 + i * 0.09, gain: 0.55, pan }, true));
+        b.tone({ at: t + 1.12, gain: 0.075, pan }, { notes: [[0, 91], [0.06, 97], [0.16, 93]], length: 0.2, attack: 0.01, release: 0.06, cut: 7000 });
       } else for (const [i, m] of [50, 57, 62, 65, 69, 74].entries()) b.pluck(m, { at: t + i * 0.1, gain: 0.6, pan }, true);
     });
   }

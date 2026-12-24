@@ -1,5 +1,5 @@
 /** Who might knock. The last chair is always kept free for one of them. */
-export type StrangerId = "moon" | "wolf" | "ghost" | "king" | "wind" | "death" | "baby" | "sun";
+export type StrangerId = "moon" | "wolf" | "ghost" | "king" | "wind" | "death" | "baby" | "mouse" | "sun";
 
 export interface Stranger {
   id: StrangerId;
@@ -68,6 +68,13 @@ export const STRANGERS: Record<StrangerId, Stranger> = {
     full: "The baby is asleep. Nobody move.",
     sad: "The baby is taken home, screaming.",
   },
+  mouse: {
+    id: "mouse", name: "The Mouse", bites: 12, likes: [],
+    arrive: "The Mouse has been given a chair.",
+    hint: "He only eats what falls. Spill something!",
+    full: "The Mouse says this is the best night of his life.",
+    sad: "The Mouse goes back under the table.",
+  },
   sun: {
     id: "sun", name: "The Sun", bites: 21, likes: [],
     arrive: "The Sun hasn't come up. She hasn't eaten all night.",
@@ -77,5 +84,5 @@ export const STRANGERS: Record<StrangerId, Stranger> = {
   },
 };
 
-/** The four in the middle of the night are drawn from these. */
+/** The two in the middle of the night are drawn from these. The Mouse has to be asked, or feel brave. */
 export const WANDERERS: StrangerId[] = ["wolf", "ghost", "king", "wind", "death", "baby"];

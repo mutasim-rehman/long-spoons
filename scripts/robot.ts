@@ -84,9 +84,11 @@ export class Robot {
       await this.page.waitForTimeout(200);
       return;
     }
-    const seat = self ? p.you : target.seat;
-    await this.reach((q) => q.faces[seat], 900);
-    if (target.guest === "baby" && !self) for (let i = 0; i < 6; i++) {
+    const seat = self ? p.you : target.seat, mouse = target.guest === "mouse" && !self;
+    // The Mouse wants it on the tablecloth in front of him.
+    const cloth = (q: Peek) => { const f = q.faces[seat], n = q.dishes.length, x = q.dishes.reduce((a, d) => a + d.x, 0) / n, y = q.dishes.reduce((a, d) => a + d.y, 0) / n; return { x: x + (f.x - x) * 0.62, y: y + (f.y - y) * 0.62 }; };
+    await this.reach((q) => (mouse ? cloth(q) : q.faces[seat]), 900);
+    if ((target.guest === "baby" || mouse) && !self) for (let i = 0; i < 6; i++) {
       await this.page.mouse.move(this.hand.x + (i % 2 ? 45 : -45), this.hand.y, { steps: 4 });
       await this.page.waitForTimeout(50);
     }

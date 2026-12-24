@@ -100,6 +100,9 @@ export class World {
         break;
       case "arrive": this.sated = false; break;
       case "sated": this.sated = true; break;
+      case "invited":
+        if (m.hour > 0) this.hours = this.hours.map((h, i) => (i === m.hour ? { ...h, stranger: "mouse" } : h));
+        break;
       case "fed": this.mouthfuls = m.count; break;
       case "spill": this.spilled = m.count; break;
       case "ready": this.until = m.until; break;
@@ -115,6 +118,10 @@ export class World {
   get stranger(): StrangerId | null {
     const f = this.faces[STRANGER];
     return f.who === Who.STRANGER ? (f.guest as StrangerId) : null;
+  }
+  /** The Mouse is at the table, and somebody ought to spill something. */
+  get mouseWaits() {
+    return this.stranger === "mouse" && !this.sated;
   }
   get kingWaits() {
     return this.stranger === "king" && !this.sated && this.faces[STRANGER].want !== NONE;
@@ -138,7 +145,7 @@ export class World {
     if (f.who !== Who.STRANGER) return this.kingWaits ? "king" : f.full > STUFFED ? "stuffed" : null;
     if (this.sated) return "stuffed";
     if (f.guest === "king") return f.want === NONE ? "shut" : f.want === food ? null : "wrong";
-    if (f.guest === "baby" && !wiggling) return "shut";
+    if (f.guest === "mouse" || (f.guest === "baby" && !wiggling)) return "shut";
     return null;
   }
 }

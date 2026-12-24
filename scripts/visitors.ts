@@ -1,6 +1,6 @@
 /** Photographs every stranger at the table, all at once. Usage: tsx scripts/visitors.ts [WxH] [seconds,seconds] [who,who] */
 import { launch, Robot } from "./robot.ts";
-const [size = "1000x600", when = "7,22", who = "moon,wolf,ghost,king,wind,death,baby,sun"] = process.argv.slice(2);
+const [size = "1000x600", when = "7,22", who = "moon,wolf,ghost,king,wind,death,baby,mouse,sun"] = process.argv.slice(2);
 const browser = await launch(), times = when.split(",").map(Number);
 await Promise.all(who.split(",").map(async (w) => {
   const r = new Robot({ size: size.split("x").map(Number) as [number, number], pace: 0.8 });

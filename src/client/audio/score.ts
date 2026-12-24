@@ -38,6 +38,7 @@ export const STYLES: Record<Scene, Style> = {
   wind: { chords: ["G", "Dm", "G", "Am"], beat: 0.225, busy: 1, drums: WALK, lead: "pipe", tune: 0.7, choir: 0.9 },
   death: { chords: ["Dm", "Am", "Dm", "Am", "F", "C", "Dm", "Am"], beat: 0.36, busy: 0.35, drums: TAP, lead: "lute", tune: 0.55, choir: 1 },
   baby: { chords: ["F", "C", "F", "C", "G", "C", "F", "F"], beat: 0.3, busy: 0.3, drums: NONE, lead: "glass", tune: 1, choir: 0.6 },
+  mouse: { chords: ["F", "C", "G", "C", "F", "C", "Dm", "G"], beat: 0.2, busy: 0.95, drums: TAP, lead: "lute", tune: 1, choir: 0.8 },
   sun: { chords: ["Dm", "F", "G", "Am", "Dm", "F", "G", "A"], beat: 0.215, busy: 1, drums: FEAST, lead: "pipe", tune: 1, choir: 1.1 },
   dawn: { chords: ["D", "G", "D", "A", "Bm", "G", "D", "D"], beat: 0.33, busy: 0.7, drums: NONE, lead: "pipe", tune: 0.8, choir: 1.1 },
   grey: { chords: ["Dm", "Am", "Dm", "C"], beat: 0.38, busy: 0.35, drums: NONE, lead: "lute", tune: 0.55, choir: 0.7 },

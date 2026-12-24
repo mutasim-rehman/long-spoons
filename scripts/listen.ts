@@ -40,7 +40,7 @@ async function sheet(list: Heard[], name: string) {
 /** Roughly what a table does in twelve seconds. */
 const supper: Take["events"] = [[1, "scoop", 1], [2.2, "eat", 2, true, false, true], [3, "scoop", 3], [3.6, "eat", 4, true, false, false], [4.1, "heart", true], [4.8, "eat", 0, true, true, false], [6, "eat", 1, false, false, false], [6.4, "spill", 1], [7.5, "scoop", 0], [8.4, "eat", 6, true, false, true], [9.5, "eat", 3, true, false, false], [10.2, "heart", false], [10.8, "eat", 5, true, false, true]];
 const opens: Take["opens"] = [[1.7, 2], [3.1, 4], [4.3, 0], [5.6, 1], [7.9, 6], [9, 3], [10.3, 5]];
-const scenes: Take["scene"][] = ["door", "dusk", "moon", "wolf", "ghost", "king", "waiting", "wind", "death", "baby", "sun", "dawn", "grey"];
+const scenes: Take["scene"][] = ["door", "dusk", "moon", "wolf", "ghost", "king", "waiting", "wind", "death", "baby", "mouse", "sun", "dawn", "grey"];
 
 if (what === "all" || what === "music") {
   console.log("\nMUSIC, with a table eating (loudness: -16 is a normal web video)");
@@ -60,8 +60,8 @@ if (what === "all" || what === "mix") {
 if (what === "all" || what === "noises") {
   console.log("\nNOISES, each alone");
   const one: [string, ...unknown[]][] = [["scoop", 1], ["eat", 2, true, false, true], ["eat", 0, true, true, false], ["eat", 3, true, false, false], ["eat", 2, false, false, true], ["spill", 1], ["spill", 0.4], ["refuse"], ["tooLong"], ["half"], ["howl"], ["heart", true], ["heart", false], ["beg", 2], ["knock"], ["nibble"], ["begin"], ["sated", false], ["sated", true], ["leave"], ["curtain"], ["pane", 1, 0.5], ["sunrise", true], ["sunrise", false],
-    ["company", 2, true], ["company", 2, false], ["clink", 0, 0.2], ["clink", 0, 1], ["cheers", 0],
-    ...(["moon", "wolf", "ghost", "king", "wind", "death", "baby", "sun"].map((s): [string, string] => ["arrive", s]))];
+    ["company", 2, true], ["company", 2, false], ["clink", 0, 0.2], ["clink", 0, 1], ["cheers", 0], ["squeak"],
+    ...(["moon", "wolf", "ghost", "king", "wind", "death", "baby", "mouse", "sun"].map((s): [string, string] => ["arrive", s]))];
   const list = await all(one.map(([name, ...args]) => ({ name: [name, ...args].join(" "), scene: "moon", seconds: name === "sated" || name === "arrive" ? 5.5 : 3.6, solo: ["events"], events: [[0.2, name, ...args]], picture: true, wav: keep })));
   table(list);
   await sheet(list, "noises");

@@ -33,7 +33,7 @@ describe("the mouse's account", () => {
     expect(new Set(nights.map((n) => chronicle(n).title)).size).toBeGreaterThan(18);
   });
   test("has something to say about every visitor", () => {
-    expect(Object.keys(STRANGERS)).toHaveLength(8);
+    expect(Object.keys(STRANGERS)).toHaveLength(9);
     for (const fed of [0, 1]) for (const id of Object.keys(STRANGERS)) {
       const n = structuredClone(nights[3]);
       n.strangers = [{ id: id as keyof typeof STRANGERS, fed }];

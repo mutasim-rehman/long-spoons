@@ -23,7 +23,7 @@ const dye = (dark: string, bright: string, on = 1): Dye => {
 const DYES: Record<StrangerId | "night" | "dusk" | "gold", Dye> = {
   night: dye("#0d1d58", "#1c3fae", 0), moon: dye("#0d1d58", "#1c3fae", 0), dusk: dye("#280d36", "#7b2d70"),
   wolf: dye("#220407", "#8c1519"), ghost: dye("#12302e", "#5f9a8d"), king: dye("#22093f", "#7230bf"), wind: dye("#06303f", "#1c93ad"),
-  death: dye("#101016", "#565663"), baby: dye("#431033", "#c65a84"), sun: dye("#3a1246", "#a03a63"), gold: dye("#7a2c0c", "#f5a52e"),
+  death: dye("#101016", "#565663"), baby: dye("#431033", "#c65a84"), mouse: dye("#1f1208", "#96622c"), sun: dye("#3a1246", "#a03a63"), gold: dye("#7a2c0c", "#f5a52e"),
 };
 const blend = (a: Dye, b: Dye, k: number): Dye => ({ dark: a.dark.map((v, i) => lerp(v, b.dark[i], k)), bright: a.bright.map((v, i) => lerp(v, b.bright[i], k)), on: lerp(a.on, b.on, k) });
 const SPOONS = CHAIRS.map((c) => linear(c.spoon));
@@ -460,7 +460,7 @@ export class View {
     R.sprite(c.body, x, y, s * pop, { ...look, sy: 1 + breath * 0.008 });
 
     // The head: leaning, nodding, shaking.
-    const wide = f.guest === "moon" ? lerp(0.62, 1.06, f.full) : f.guest === "sun" ? lerp(0.86, 1.06, f.full) : 1 + (a.chew > 0 ? 0.03 * Math.sin(a.chew * 26) : 0);
+    const wide = f.guest === "moon" ? lerp(0.62, 1.06, f.full) : f.guest === "mouse" ? lerp(0.94, 1.14, f.full) : f.guest === "sun" ? lerp(0.86, 1.06, f.full) : 1 + (a.chew > 0 ? 0.03 * Math.sin(a.chew * 26) : 0);
     const tall = f.guest === "sun" ? wide : f.guest === "wind" ? 1 : 1 - (a.chew > 0 ? 0.02 * Math.sin(a.chew * 26) : 0);
     const tilt = (a.lx / Math.max(1, L.pane)) * 0.7 + Math.sin(t * 0.8 + i * 2) * 0.02 + a.no * Math.sin(t * 34) * 0.06 + (f.guest === "sun" ? Math.sin(t * 0.4) * 0.05 : 0) + a.droop * 0.12 * (i % 2 ? 1 : -1);
     const hx = x + a.lx + a.no * Math.sin(t * 34) * 5 * s, hy = y - 8 * s + a.ly - hop + breath * 0.9 * s;

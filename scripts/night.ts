@@ -38,6 +38,7 @@ export function night(seed: number, people: Skill[]) {
         if (need > best) [best, to] = [need, i];
       });
       if (to < 0) return;
+      if (to === STRANGER && t.stranger === "mouse") return t.spill(me, 0, 0, 0);
       const want = t.seats[to].want;
       t.feed(me, to, want === NONE || r() < p.wrong ? t.dishes[Math.floor(r() * 8)] : want, true);
     });

@@ -1,8 +1,8 @@
 import { FOODS, NONE } from "../../shared/foods.ts";
 import { clamp, ease, smooth } from "../../shared/math.ts";
 import { type Msg, type NightRecord, Who } from "../../shared/protocol.ts";
-import { STRANGERS } from "../../shared/strangers.ts";
-import { gust, SEATS, STRANGER } from "../../shared/table.ts";
+import { STRANGERS, type StrangerId } from "../../shared/strangers.ts";
+import { gust, mouthOf, SEATS, STRANGER } from "../../shared/table.ts";
 import type { Sound } from "../audio/sound.ts";
 import { Effects } from "./fx.ts";
 import type { Link } from "./link.ts";
@@ -120,6 +120,7 @@ export class Supper {
       m.guest = i === STRANGER;
     }
     this.sound.mood(this.link ? w : null, active, this.mouths);
+    this.fx.seated = w.stranger === "mouse";
     if (show) this.view.draw(w, active ? this.hand : null, dt, now);
     if (active) this.clinks(dt);
   }
@@ -188,12 +189,16 @@ export class Supper {
     this.strain(trying, dt);
 
     if (this.errand) {
-      const goal = "dish" in this.errand ? view.dish(this.errand.dish, w.spin) : view.mouth(this.errand.seat, w.faces[this.errand.seat].guest);
+      // The Mouse is served on the tablecloth, just in front of him.
+      const e = this.errand, tip = "seat" in e && e.seat === STRANGER && w.mouseWaits, m = mouthOf(STRANGER);
+      const goal = "dish" in e ? view.dish(e.dish, w.spin) : tip ? view.place(m.x * 0.6, m.y * 0.6) : view.mouth(e.seat, w.faces[e.seat].guest);
       spoon.walk(goal.x / u, goal.y / u);
+      if (tip && this.food !== NONE && Math.hypot(spoon.x - goal.x / u, spoon.y - goal.y / u) < 0.1) this.lose();
     } else if (!spoon.goal || p.drag || !p.touch || this.keyAim.on || this.selfTry > 0) spoon.aim(tx / u, ty / u);
 
     const reach = Math.hypot(spoon.x * u - home.x, spoon.y * u - home.y) / (Math.hypot(L.w, L.h) * 0.62);
-    const slip = this.food === NONE ? -1 : FOODS[this.food].slip;
+    // With the Mouse at the table nothing wants to stay on a spoon, not even honey.
+    const slip = this.food === NONE ? -1 : w.mouseWaits ? 0.8 + FOODS[this.food].slip : FOODS[this.food].slip;
     const fell = spoon.step(dt, clamp(reach), slip, smooth(0.24, 0.02, me.full), this.gale(), this.now);
     // The real tip obeys the same wall as the target.
     const rx = spoon.x * u - home.x, ry = spoon.y * u - home.y, rd = Math.hypot(rx, ry);
@@ -208,7 +213,7 @@ export class Supper {
     hand.qx = spoon.qx * u;
     hand.qy = spoon.qy * u;
 
-    if (fell && this.food !== NONE) this.lose();
+    if (this.food !== NONE && (fell || (w.mouseWaits && view.actors[w.you].wiggle.see(hand.x / u, hand.y / u, this.now)))) this.lose();
     if (this.food === NONE || this.scoopFor > 0) this.scoop(dt);
     else if (this.nearDish(0.15) >= 0 && spoon.speed < 0.5) this.scoop(dt);
     if (this.food !== NONE) this.offer(dt);
@@ -284,7 +289,7 @@ export class Supper {
       this.dwell = 0;
       if (this.saidNo === at || near > 0.85) return;
       this.saidNo = at;
-      const line = f.guest === "baby" && why === "shut" ? "Wiggle it!" : NO[why];
+      const line = why === "shut" && f.guest === "baby" ? "Wiggle it!" : why === "shut" && f.guest === "mouse" ? "Drop it!" : NO[why];
       if (!line) return;
       const m = view.mouth(at, f.guest);
       view.actors[at].no = 1;
@@ -306,11 +311,19 @@ export class Supper {
 
   private lose() {
     const w = this.world, p = this.view.untip(w, this.hand.x + this.hand.qx, this.hand.y + this.hand.qy);
-    this.fx.drop(this.food, p.x, p.y);
+    this.fall(this.food, p.x, p.y);
     this.sound.spill();
     this.link?.send({ t: "spill", food: this.food, x: p.x, y: p.y });
     this.food = NONE;
     this.errand = null;
+  }
+
+  /** Food leaves a spoon. It lands on the cloth, unless somebody has been waiting for it. */
+  private fall(food: number, x: number, y: number) {
+    if (!this.world.mouseWaits) return this.fx.drop(food, x, y);
+    const p = this.view.place(x, y), m = this.view.mouth(STRANGER, "mouse");
+    this.fx.crumbs(food, p.x, p.y, 4);
+    this.fx.toss(food, p.x, p.y, m.x, m.y);
   }
 
   private report(now = false) {
@@ -354,6 +367,9 @@ export class Supper {
     } else if (seat >= 0 && w.faces[seat].who) {
       if (this.food !== NONE && this.pointer.touch) this.errand = { seat };
       else this.thank(seat);
+    } else if (this.mouseAt(x, y)) {
+      this.sound.squeak();
+      this.link?.send({ t: "invite" });
     } else if (this.pointer.touch) {
       let dish = -1, near = 46;
       w.dishes.forEach((_, i) => {
@@ -363,6 +379,12 @@ export class Supper {
       this.errand = dish >= 0 ? { dish } : null;
       if (dish < 0) this.spoon.walk(x / L.unit, y / L.unit);
     }
+  }
+  /** Is this where the mouse is, and nearer to him than to any plate? */
+  private mouseAt(x: number, y: number) {
+    const { view, world: w } = this, m = this.fx.mouse, p = view.place(m.x, m.y), d = Math.hypot(p.x - x, p.y - y);
+    if (m.out < 0.4 || this.fx.seated || d > Math.max(30, 52 * view.fs)) return false;
+    return !this.pointer.touch || w.dishes.every((_, i) => { const q = view.dish(i, w.spin); return Math.hypot(q.x - x, q.y - y) > d; });
   }
   key(code: string, down: boolean) {
     if (!down) return void this.keys.delete(code);
@@ -430,7 +452,9 @@ export class Supper {
         this.on.window(m.record, w);
         break;
       case "fed":
-        if (m.from !== me || w.faces[m.to].guest === "ghost") soon(() => this.eaten(m.from, m.to, m.food, m.good));
+        // He has to catch it first.
+        if (m.to === STRANGER && w.faces[STRANGER].guest === "mouse") this.later(0.6, () => this.eaten(m.from, m.to, m.food, m.good));
+        else if (m.from !== me || w.faces[m.to].guest === "ghost") soon(() => this.eaten(m.from, m.to, m.food, m.good));
         break;
       case "refuse":
         if (m.from !== me) soon(() => { v.actors[m.to].no = 1; });
@@ -458,7 +482,7 @@ export class Supper {
         break;
       }
       case "spill":
-        if (m.from !== me) soon(() => { this.fx.drop(m.food, m.x, m.y); this.sound.spill(0.4); });
+        if (m.from !== me) soon(() => { this.fall(m.food, m.x, m.y); this.sound.spill(0.4); });
         break;
       case "cheers": soon(() => {
         const a = v.tips[m.a], b = v.tips[m.b], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
@@ -467,6 +491,13 @@ export class Supper {
         for (const i of [m.a, m.b]) Object.assign(v.actors[i], { joy: 1.6, hop: 1 });
         this.sound.cheers((x / v.L.w - 0.5) * 1.3);
       }); break;
+      case "invited": {
+        const { mouse } = this.fx, p = mouse.out > 0.2 ? v.place(mouse.x, mouse.y) : v.L.centre;
+        this.fx.say("Me?", p.x, p.y - 40 * v.s, { size: 1.15, life: 2.2 });
+        this.sound.squeak();
+        this.later(1.3, () => this.tell(`${m.from === me ? "You" : w.faces[m.from].name} offered the mouse a chair.`, m.hour > 0 ? "He has gone to wash his face." : "Tonight is full. He will come tomorrow.", 6));
+        break;
+      }
       case "ready": this.on.ready(m.from, m.until); break;
       case "thank": {
         if (w.phase === "window") {
@@ -499,7 +530,7 @@ export class Supper {
         break;
       }
       case "sated": {
-        const s = STRANGERS[w.faces[STRANGER].guest as keyof typeof STRANGERS], p = mouth(STRANGER);
+        const s = STRANGERS[w.faces[STRANGER].guest as StrangerId], p = mouth(STRANGER);
         w.faces.forEach((f, i) => {
           if (!f.who) return;
           this.later(0.1 + i * 0.07, () => {
