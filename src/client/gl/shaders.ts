@@ -90,6 +90,7 @@ precision highp float;
 #define GROUND
 in vec2 vUv; out vec4 o;
 uniform float uPane[32], uGlow[32], uBuild[32];
+uniform vec3 uDye[4], uDyeLight; uniform vec2 uDyeOn; uniform vec4 uDyeAt;
 ${LIGHT}
 void main() {
   vec4 c = texture(uColour, vUv);
@@ -97,7 +98,19 @@ void main() {
   int pane = int(clamp(floor(m.g * 255.0 / 8.0), 0.0, 31.0));
   float since = uBuild[pane] - m.b, on = smoothstep(0.0, 0.025, since), spark = on * exp(-max(since, 0.0) * 14.0);
   vec2 texel = 1.0 / vec2(textureSize(uColour, 0));
-  o = vec4(shade(vUv, texel, c, vec3(1.0), vUv * uRes, uPane[pane] * on, uGlow[pane] * on + spark * 1.1), 1.0);
+  // Dye the blue glass around the table. A new colour spreads out from whoever brought it, with a bright edge.
+  vec3 tint = vec3(1.0);
+  float edge = 0.0;
+  if (uDyeAt.z >= 0.0 && pane == 9) {
+    float most = max(c.r, max(c.g, c.b)), blue = smoothstep(0.02, 0.16, c.b - max(c.r, c.g)), deep = smoothstep(0.1, 0.72, most);
+    float past = uDyeAt.z - distance(vUv * uRes, uDyeAt.xy) - texture(uNoise, vUv * 1.7).r * uRes.y * 0.16, now = smoothstep(0.0, uRes.y * 0.05, past);
+    vec4 was = vec4(mix(uDye[0], uDye[1], deep), uDyeOn.x), next = vec4(mix(uDye[2], uDye[3], deep), uDyeOn.y), d = mix(was, next, now);
+    d.rgb = mix(was.rgb * was.a, next.rgb * next.a, now) / max(d.a, 0.001);
+    c.rgb = mix(c.rgb, d.rgb, d.a * blue);
+    tint = mix(tint, uDyeLight, d.a * blue);
+    edge = now * (1.0 - smoothstep(0.0, uRes.y * 0.3, past)) * uDyeAt.w;
+  }
+  o = vec4(shade(vUv, texel, c, tint, vUv * uRes, uPane[pane] * on, uGlow[pane] * on + spark * 1.1 + edge), 1.0);
 }`;
 
 export const SPRITE_VS = /* glsl */ `#version 300 es

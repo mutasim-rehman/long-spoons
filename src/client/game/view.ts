@@ -7,12 +7,24 @@ import { FOOD_ART, drawBowl, drawFist, drawGlow, drawShade, drawShaft, drawSleev
 import { paintGround, PANE } from "../glass/ground.ts";
 import { artOf, drawLid, drawLips, drawPupil, type Pupil } from "../glass/guests.ts";
 import { CHAIRS } from "../glass/palette.ts";
+import type { StrangerId } from "../../shared/strangers.ts";
 import { drawTitle, planTitle, type TitlePlan } from "../glass/title.ts";
 import { drawChair, drawClock, drawFinial, drawHeart, drawMedal, drawMouse, drawPlate, drawRing, drawRodShade, drawScroll, drawStreak, drawWords, TEXT } from "../glass/props.ts";
-import type { Fx, Renderer, Sky, Sprite } from "../gl/renderer.ts";
+import type { Dye, Fx, Renderer, Sky, Sprite } from "../gl/renderer.ts";
 import { Layout, type XY } from "./layout.ts";
 import { Turn, Wiggle, type World } from "./world.ts";
 
+const dye = (dark: string, bright: string, on = 1): Dye => {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  return { dark: rgb(dark), bright: rgb(bright), on };
+};
+/** Every visitor brings their own colour, so you know who it is before you have read a word. */
+const DYES: Record<StrangerId | "night" | "dusk" | "gold", Dye> = {
+  night: dye("#0d1d58", "#1c3fae", 0), moon: dye("#0d1d58", "#1c3fae", 0), dusk: dye("#280d36", "#7b2d70"),
+  wolf: dye("#220407", "#8c1519"), ghost: dye("#12302e", "#5f9a8d"), king: dye("#22093f", "#7230bf"), wind: dye("#06303f", "#1c93ad"),
+  death: dye("#101016", "#565663"), baby: dye("#431033", "#c65a84"), sun: dye("#3a1246", "#a03a63"), gold: dye("#7a2c0c", "#f5a52e"),
+};
+const blend = (a: Dye, b: Dye, k: number): Dye => ({ dark: a.dark.map((v, i) => lerp(v, b.dark[i], k)), bright: a.bright.map((v, i) => lerp(v, b.bright[i], k)), on: lerp(a.on, b.on, k) });
 const SPOONS = CHAIRS.map((c) => linear(c.spoon));
 const SLEEVES = CLOTH.map((c) => linear(c.pane));
 
@@ -347,7 +359,23 @@ export class View {
     return w.phase === "supper" && (who === Who.PERSON || who === Who.VILLAGER) && this.actors[i].here > 0.4;
   }
 
+  private tide: { was: Dye; now: Dye; who: keyof typeof DYES; x: number; y: number; r: number } = { was: DYES.night, now: DYES.night, who: "night", x: 0, y: 0, r: 1e5 };
+  /** The colour of the window changes with the visitor, and spreads from their chair. */
+  private colour(w: World, dt: number) {
+    const { L, tide: d } = this, far = Math.hypot(L.w, L.h) * 1.2, who = this.titled > 0.5 ? "night" : w.phase !== "supper" ? d.who : (w.stranger ?? (w.hour ? d.who : "dusk"));
+    if (who !== d.who) {
+      const from = L.seats[w.stranger ? this.turn.slot(STRANGER) : 0];
+      Object.assign(d, { was: d.r > far * 0.5 ? this.shade(d.now, w) : d.was, now: DYES[who], who, x: from.x, y: from.y, r: this.titled > 0.5 ? far : 0 });
+    }
+    d.r = Math.min(far, d.r + dt * (120 + d.r * 1.1 + far * 0.18));
+  }
+  /** The Sun's own hour starts violet and turns to gold as people feed it. */
+  private shade(d: Dye, w: World): Dye {
+    return d === DYES.sun ? blend(d, DYES.gold, smooth(0.1, 0.95, w.faces[STRANGER].full)) : d;
+  }
+
   private weather(w: World, dt: number) {
+    this.colour(w, dt);
     const sun = w.faces[STRANGER], isSun = w.stranger === "sun";
     let dawn = smooth(0.72, 1, w.night) * 0.1, gloom = 0;
     if (isSun) dawn = 0.12 + 0.5 * sun.full + (w.sated ? 0.38 : 0);
@@ -523,8 +551,11 @@ export class View {
     top = mixed(top, mixed([0.62, 0.62, 0.92], [0.55, 0.6, 0.68], gloom), dawn);
     low = mixed(low, mixed([1.5, 0.98, 0.72], [0.72, 0.74, 0.78], gloom), dawn);
     const up = smooth(0.12, 0.5, dawn), sunlit = (1 - gloom) * up;
+    // The night outside is blue, and blue light through red glass is nearly black. Even it out for the dyed panes.
+    const day = [0, 1, 2].map((i) => Math.max(0.08, (top[i] + low[i]) / 2)), even = (day[0] + day[1] + day[2] * 0.6) / 2.6, d = this.tide, far = Math.hypot(L.w, L.h);
     return {
       top, low,
+      dye: { was: d.was, now: this.shade(d.now, w), x: d.x, y: d.y, r: d.r, edge: 0.55 * smooth(far, far * 0.4, d.r), light: day.map((v) => clamp(even / v, 0.3, 3)) as [number, number, number] },
       sun: up > 0.01 ? [W * 0.5, 1.05 - dawn * 0.45, 0.34, dawn * 1.1 * sunlit] : [W * lerp(0.86, 0.3, n), 0.08 + 0.1 * (n - 0.5) ** 2, 0.3, 0.75 * (1 - dusk * 0.7)],
       sunColour: mixed([0.42, 0.56, 0.95], [1.7, 1, 0.5], up),
       snow: 1.5 * (1 - dawn) * (1 - dusk * 0.6), candle: [L.centre.x, L.centre.y, L.unit * 1.1, 1 + 0.08 * Math.sin(t * 9)],

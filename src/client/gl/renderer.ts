@@ -21,7 +21,11 @@ export interface Sky {
   sun: [number, number, number, number]; sunColour: [number, number, number];
   snow: number; candle: [number, number, number, number];
   bloom: number; rays: number; exposure: number; fade: number;
+  /** The colour of the glass around the table: what it was, what it is turning into, and how far that has spread, in CSS pixels. */
+  dye?: { was: Dye; now: Dye; x: number; y: number; r: number; edge: number; light: [number, number, number] };
 }
+/** Two shades to replace the blue ones with, and how strongly. */
+export interface Dye { dark: readonly number[]; bright: readonly number[]; on: number }
 
 interface Target { tex: WebGLTexture; fbo: WebGLFramebuffer; w: number; h: number }
 interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation> }
@@ -266,6 +270,13 @@ export class Renderer {
       gl.uniform1fv(this.ground.u.uPane, this.panes);
       gl.uniform1fv(this.ground.u.uGlow, this.warmth);
       gl.uniform1fv(this.ground.u.uBuild, this.build);
+      const d = sky.dye, u = this.ground.u;
+      if (d) {
+        gl.uniform3fv(u.uDye, [...d.was.dark, ...d.was.bright, ...d.now.dark, ...d.now.bright]);
+        gl.uniform2f(u.uDyeOn, d.was.on, d.now.on);
+        gl.uniform3fv(u.uDyeLight, d.light);
+        gl.uniform4f(u.uDyeAt, d.x * this.dpr, d.y * this.dpr, d.r * this.dpr, d.edge);
+      } else gl.uniform4f(u.uDyeAt, 0, 0, -1, 0);
       gl.bindVertexArray(this.fullVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
