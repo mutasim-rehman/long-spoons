@@ -8,6 +8,8 @@ import { clamp, smooth } from "../../shared/math.ts";
  * speeds up and slows down, and falls out if it slides too far.
  */
 export const BOWL = 0.105;
+/** Food this sticky wobbles but never falls, however wild the hand. */
+export const SURE = 0.1;
 /** Top speed of the tip when the game moves it for you, after a tap. */
 const STROLL = 1.5;
 

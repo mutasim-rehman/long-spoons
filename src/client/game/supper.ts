@@ -6,7 +6,7 @@ import { gust, mouthOf, SEATS, STRANGER } from "../../shared/table.ts";
 import type { Sound } from "../audio/sound.ts";
 import { Effects } from "./fx.ts";
 import type { Link } from "./link.ts";
-import { Spoon } from "./spoon.ts";
+import { Spoon, SURE } from "./spoon.ts";
 import type { Hand, View } from "./view.ts";
 import { type Refusal, World } from "./world.ts";
 
@@ -205,7 +205,8 @@ export class Supper {
 
     const reach = Math.hypot(spoon.x * u - home.x, spoon.y * u - home.y) / (Math.hypot(L.w, L.h) * 0.62);
     // With the Mouse at the table nothing wants to stay on a spoon, not even honey.
-    const slip = this.food === NONE ? -1 : w.mouseWaits ? 0.8 + FOODS[this.food].slip : FOODS[this.food].slip;
+    // Until you have fed somebody for the first time nothing falls at all. One new thing at a time.
+    const slip = this.food === NONE ? -1 : this.lesson < 3 ? Math.min(SURE, FOODS[this.food].slip) : w.mouseWaits ? 0.8 + FOODS[this.food].slip : FOODS[this.food].slip;
     const fell = spoon.step(dt, clamp(reach), slip, smooth(0.24, 0.02, me.full), this.gale(), this.now);
     // The real tip obeys the same wall as the target.
     const rx = spoon.x * u - home.x, ry = spoon.y * u - home.y, rd = Math.hypot(rx, ry);
