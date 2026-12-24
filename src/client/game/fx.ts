@@ -9,6 +9,8 @@ interface Mote {
   age: number; life: number; size: number; grow: number; turn: number; spin: number; fx: Fx;
   /** Fly to a point instead of falling. */
   to?: { x: number; y: number; bend: number; x0: number; y0: number };
+  /** Words are looked up again every time they are drawn. */
+  word?: [text: string, colour?: string];
 }
 /** Food on the tablecloth. Positions are in shared table space so everyone sees the same mess. */
 interface Mess { food: number; x: number; y: number; age: number; turn: number; eaten: number }
@@ -21,6 +23,7 @@ export class Effects {
   private mess: Mess[] = [];
   readonly mouse = { x: 0.3, y: -0.9, face: 1, fat: 0, eaten: 0, chew: 0, out: 0, run: 0 };
   onMunch: () => void = () => {};
+  private wiped = 0;
   /** Tonight he has a chair, so he is not under the table. */
   seated = false;
 
@@ -62,7 +65,7 @@ export class Effects {
   }
   say(text: string, x: number, y: number, o: { colour?: string; life?: number; size?: number; rise?: number } = {}) {
     const s = this.v.words(text, o.colour), k = Math.max(this.v.s, 0.6) * (o.size ?? 0.9), half = (s.w * k) / 2 + 8;
-    this.add({ s, x: clamp(x, half, this.v.L.w - half), y: Math.max(34, y), vy: -(o.rise ?? 34) * this.v.s, life: o.life ?? 1.4, size: k, turn: some(0.12), fx: { light: 0.9, warm: 1 } });
+    this.add({ s, word: [text, o.colour], x: clamp(x, half, this.v.L.w - half), y: Math.max(34, y), vy: -(o.rise ?? 34) * this.v.s, life: o.life ?? 1.4, size: k, turn: some(0.12), fx: { light: 0.9, warm: 1 } });
   }
   /** A small heart, delivered by hand. */
   heart(x0: number, y0: number, x: number, y: number) {
@@ -159,10 +162,15 @@ export class Effects {
 
   high() {
     const { R } = this.v;
+    // When the sheet of pictures has been painted again, old sparks no longer know where theirs is.
+    if (this.wiped !== R.wiped) {
+      this.wiped = R.wiped;
+      this.motes = this.motes.filter((m) => m.word);
+    }
     for (const m of this.motes) {
       const u = m.age / m.life, pop = Math.min(1, m.age * 9), fade = 1 - smooth(0.62, 1, u);
       const f = m.fx;
-      R.sprite(m.s, m.x, m.y, m.size * (f.add ? 1 : pop), { ...f, turn: m.turn, alpha: (f.alpha ?? 1) * fade });
+      R.sprite(m.word ? this.v.words(...m.word) : m.s, m.x, m.y, m.size * (f.add ? 1 : pop), { ...f, turn: m.turn, alpha: (f.alpha ?? 1) * fade });
     }
   }
 }

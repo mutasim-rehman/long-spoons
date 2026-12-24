@@ -31,6 +31,8 @@ interface Target { tex: WebGLTexture; fbo: WebGLFramebuffer; w: number; h: numbe
 interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation> }
 
 const PAGE = 2048;
+/** Screens with more pixels than this get a sheet twice as tall, because everything on it is bigger. */
+const BIG = 1.9e6;
 const FLOATS = 11;
 const MAX_QUADS = 3000;
 const WHITE = [1, 1, 1] as const;
@@ -65,6 +67,7 @@ export class Renderer {
   private verts = new Float32Array(MAX_QUADS * 4 * FLOATS);
   private quads = 0;
   private atlasTex: [WebGLTexture, WebGLTexture] | null = null;
+  private tall = PAGE;
   private shelf = { x: 0, y: 0, h: 0 };
   private scratch: [Ctx, Ctx];
 
@@ -142,6 +145,8 @@ export class Renderer {
     const ph = Math.max(1, Math.round(h * dpr));
     this.canvas.width = pw;
     this.canvas.height = ph;
+    // Counts from the next time the sheet is wiped, which is part of every change of size.
+    this.tall = pw * ph > BIG && (this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number) >= PAGE * 2 ? PAGE * 2 : PAGE;
     for (const t of this.targets) this.drop(t);
     this.lit = this.target(pw, ph);
     this.chain = [];
@@ -172,10 +177,15 @@ export class Renderer {
     this.wiped++;
     this.atlasTex = [0, 1].map(() => {
       const t = texture(gl, gl.CLAMP_TO_EDGE, gl.LINEAR);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, PAGE, PAGE);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, PAGE, this.tall);
       return t;
     }) as [WebGLTexture, WebGLTexture];
     this.shelf = { x: 0, y: 0, h: 0 };
+  }
+
+  /** How much of the sheet is used, from 0 to 1. */
+  get used() {
+    return (this.shelf.y + this.shelf.h) / this.tall;
   }
 
   /** Draw a sprite once and keep it. `scale` is device pixels per design unit. */
@@ -185,8 +195,8 @@ export class Renderer {
     const ph = Math.ceil(h * scale) + pad * 2;
     const s = this.shelf;
     if (s.x + pw > PAGE) { s.x = 0; s.y += s.h; s.h = 0; }
-    if (s.y + ph > PAGE) {
-      console.warn("atlas full");
+    if (s.y + ph > this.tall) {
+      console.info("The sheet of pictures is full.");
       return { w: 0, h: 0, ox: 0, oy: 0, u0: 0, v0: 0, u1: 0, v1: 0 };
     }
     const pair = this.sheet(pw, ph, scale, ox * scale + pad, oy * scale + pad);
@@ -200,8 +210,8 @@ export class Renderer {
     });
     const out = {
       w, h, ox, oy,
-      u0: (s.x + pad) / PAGE, v0: (s.y + pad) / PAGE,
-      u1: (s.x + pad + w * scale) / PAGE, v1: (s.y + pad + h * scale) / PAGE,
+      u0: (s.x + pad) / PAGE, v0: (s.y + pad) / this.tall,
+      u1: (s.x + pad + w * scale) / PAGE, v1: (s.y + pad + h * scale) / this.tall,
     };
     s.x += pw;
     s.h = Math.max(s.h, ph);

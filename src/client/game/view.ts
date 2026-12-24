@@ -75,6 +75,8 @@ export class View {
   private notes = new Map<string, Sprite>();
   private plates = Array.from({ length: 8 }, () => ({ food: 0, next: 0, size: 1, wait: 0 }));
   private full = false;
+  /** If the pictures don't all fit on the sheet, they are painted a little smaller. */
+  private fine = 1; private filled = -99;
   private painted = "";
   private readonly measure = document.createElement("canvas").getContext("2d")!;
 
@@ -84,6 +86,7 @@ export class View {
   resize(w: number, h: number, dpr: number, top: number, bottom: number) {
     this.R.resize(w, h, dpr);
     this.L = new Layout(w, h, top, bottom);
+    this.fine = 1;
     this.s = this.L.pane / 100;
     this.fs = Math.min(this.L.table.x, this.L.table.y) * 0.0046;
     this.refresh();
@@ -112,7 +115,7 @@ export class View {
     this.costumes.clear();
     this.notes.clear();
     this.full = false;
-    const px = Math.min(s * R.dpr, 2.4), fpx = Math.min(fs * R.dpr, 2.6);
+    const px = Math.min(s * R.dpr, 2.4) * this.fine, fpx = Math.min(fs * R.dpr, 2.6) * this.fine;
     this.kit = {
       foods: FOODS.map((f, i) => R.bake(108, 108, 54, 54, fpx, i, FOOD_ART[f.id])),
       bowl: R.bake(150, 90, 94, 45, fpx, 3, drawBowl), shaft: R.bake(64, 24, 0, 12, fpx, 3, drawShaft),
@@ -138,7 +141,7 @@ export class View {
     const key = `${guest}/${seat}`;
     let c = this.costumes.get(key);
     if (!c) {
-      c = costume((...a) => this.bake(...a), guest, seat, Math.min(this.s * this.R.dpr, 2.4));
+      c = costume((...a) => this.bake(...a), guest, seat, Math.min(this.s * this.R.dpr, 2.4) * this.fine);
       this.costumes.set(key, c);
     }
     return c;
@@ -334,7 +337,12 @@ export class View {
 
   draw(w: World, hand: Hand | null, dt: number, t: number) {
     const { R, L } = this;
-    if (this.full) this.rebuild();
+    if (this.full) {
+      // Once in a while is only housekeeping: guests come and go, and their pictures are left behind.
+      if (t - this.filled < 12) this.fine = Math.max(0.5, this.fine * 0.85);
+      this.filled = t;
+      this.rebuild();
+    }
     this.act(w, hand, dt, t);
     this.weather(w, dt);
     R.begin(t);
