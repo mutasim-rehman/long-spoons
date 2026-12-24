@@ -4,7 +4,8 @@ import { hash } from "../shared/math.ts";
 import type { Act, Msg, NightRecord } from "../shared/protocol.ts";
 
 export interface Env {
-  ASSETS: Fetcher;
+  /** Where the page itself lives. */
+  SITE: string;
   TABLE: DurableObjectNamespace<Table>;
   DOOR: DurableObjectNamespace<Door>;
   HALL: DurableObjectNamespace<Hall>;
@@ -175,6 +176,6 @@ export default {
       return env.TABLE.get(env.TABLE.idFromName(name)).fetch(to);
     }
     if (path.startsWith("/api/")) return new Response("Not found", { status: 404 });
-    return env.ASSETS.fetch(req);
+    return Response.redirect(env.SITE + path, 302);
   },
 } satisfies ExportedHandler<Env>;

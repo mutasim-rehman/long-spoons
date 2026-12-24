@@ -1,3 +1,4 @@
+// The game server: live tables, the door that seats people, and the hall of finished windows.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "play",
@@ -5,12 +6,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
+  "vars": { "SITE": "https://long-spoons.pages.dev" },
   "durable_objects": {
     "bindings": [
       { "name": "TABLE", "class_name": "Table" },

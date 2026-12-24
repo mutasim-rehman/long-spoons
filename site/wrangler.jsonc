@@ -1,0 +1,8 @@
+// The front door: long-spoons.pages.dev. Serves the page, and hands /api to the game server next door.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "long-spoons",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "../dist",
+  "services": [{ "binding": "PLAY", "service": "play" }]
+}

@@ -9,10 +9,12 @@
     "dev": "vite",
     "dev:server": "wrangler dev --port 8787",
     "build": "vite build",
-    "check": "tsc -p . && tsc -p src/server",
+    "check": "tsc -p . && tsc -p src/server && tsc -p site/functions",
     "test": "vitest run",
     "balance": "tsx scripts/balance.ts",
-    "deploy": "vite build && wrangler deploy"
+    "deploy:server": "wrangler deploy",
+    "deploy:site": "vite build && wrangler pages deploy --cwd site --branch main",
+    "deploy": "npm run deploy:server && npm run deploy:site"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
