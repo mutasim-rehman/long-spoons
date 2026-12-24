@@ -19,6 +19,9 @@ export function svg(paths: string): SVGSVGElement {
   return t.content.firstElementChild as SVGSVGElement;
 }
 
+/** Some people get dizzy. If they have told their device so, nothing shakes, sweeps or assembles itself. */
+export const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
 /** localStorage, for browsers that allow it. */
 export const keep = {
   get(k: string): string | null {

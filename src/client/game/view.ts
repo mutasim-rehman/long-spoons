@@ -1,7 +1,7 @@
 import { FOODS, NONE } from "../../shared/foods.ts";
 import { clamp, ease, hash, lerp, smooth } from "../../shared/math.ts";
 import { Who } from "../../shared/protocol.ts";
-import { dishAt, mouthOf, SEATS, STRANGER, STUFFED } from "../../shared/table.ts";
+import { dishAt, mouthOf, SEATS, STRANGER } from "../../shared/table.ts";
 import { CLOTH, type Costume, costume, linear, type RGB } from "../glass/costume.ts";
 import { FOOD_ART, drawBowl, drawFist, drawGlow, drawShade, drawShaft, drawSleeve, drawSpark } from "../glass/foods.ts";
 import { paintGround, PANE } from "../glass/ground.ts";
@@ -11,6 +11,7 @@ import type { StrangerId } from "../../shared/strangers.ts";
 import { drawTitle, planTitle, type TitlePlan } from "../glass/title.ts";
 import { drawChair, drawClock, drawFinial, drawHeart, drawMedal, drawMouse, drawPlate, drawRing, drawRodShade, drawScroll, drawStreak, drawWords, TEXT } from "../glass/props.ts";
 import type { Dye, Fx, Renderer, Sky, Sprite } from "../gl/renderer.ts";
+import { calm } from "../ui/dom.ts";
 import { Layout, type XY } from "./layout.ts";
 import { Turn, Wiggle, type World } from "./world.ts";
 
@@ -337,7 +338,7 @@ export class View {
     this.act(w, hand, dt, t);
     this.weather(w, dt);
     R.begin(t);
-    const jig = this.shake > 0.01 ? { x: Math.sin(t * 61) * this.shake * 5, y: Math.cos(t * 53) * this.shake * 4 } : { x: 0, y: 0 };
+    const jig = this.shake > 0.01 && !calm.matches ? { x: Math.sin(t * 61) * this.shake * 5, y: Math.cos(t * 53) * this.shake * 4 } : { x: 0, y: 0 };
     this.shake = ease(this.shake, 0, 3.4, dt);
     this.light(w, t);
 
@@ -365,7 +366,7 @@ export class View {
     const { L, tide: d } = this, far = Math.hypot(L.w, L.h) * 1.2, who = this.titled > 0.5 ? "night" : w.phase !== "supper" ? d.who : (w.stranger ?? (w.hour ? d.who : "dusk"));
     if (who !== d.who) {
       const from = L.seats[w.stranger ? this.turn.slot(STRANGER) : 0];
-      Object.assign(d, { was: d.r > far * 0.5 ? this.shade(d.now, w) : d.was, now: DYES[who], who, x: from.x, y: from.y, r: this.titled > 0.5 ? far : 0 });
+      Object.assign(d, { was: d.r > far * 0.5 ? this.shade(d.now, w) : d.was, now: DYES[who], who, x: from.x, y: from.y, r: this.titled > 0.5 || calm.matches ? far : 0 });
     }
     d.r = Math.min(far, d.r + dt * (120 + d.r * 1.1 + far * 0.18));
   }
@@ -561,10 +562,5 @@ export class View {
       snow: 1.5 * (1 - dawn) * (1 - dusk * 0.6), candle: [L.centre.x, L.centre.y, L.unit * 1.1, 1 + 0.08 * Math.sin(t * 9)],
       bloom: 0.06, rays: dawn * 0.1 * sunlit, exposure: 1.45 - dawn * 0.35, fade: this.dim,
     };
-  }
-
-  /** What someone's fullness looks like, for anyone who needs it in words. */
-  static mood(full: number) {
-    return full > STUFFED ? "stuffed" : full > 0.6 ? "well fed" : full > 0.3 ? "peckish" : "starving";
   }
 }

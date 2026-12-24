@@ -11,7 +11,7 @@ import { picture } from "./rose/picture.ts";
 import { RAISING, Rose } from "./rose/rose.ts";
 import { planRose, Story } from "./rose/story.ts";
 import { Door, recall } from "./ui/door.ts";
-import { errand, h, keep, note, svg } from "./ui/dom.ts";
+import { calm, errand, h, keep, note, svg } from "./ui/dom.ts";
 import { Hall } from "./ui/hall.ts";
 import { shareLink, sharePicture } from "./ui/share.ts";
 
@@ -277,8 +277,8 @@ class App {
   private show(n: NightRecord, you: number, mine: boolean, main: { text: string; go(): void }) {
     const { plan, panel, tall } = planRose(innerWidth, innerHeight);
     this.story?.close();
-    this.story = new Story(n, you, { after: RAISING + 0.3, main, keep: () => void this.keepsake(n, you, mine), look: (k) => this.look(k) }, mine);
-    this.rose.hang(n, plan, you, mine ? { from: (seat) => this.view.portrait(seat) } : {});
+    this.story = new Story(n, you, { after: calm.matches ? 0.4 : RAISING + 0.3, main, keep: () => void this.keepsake(n, you, mine), look: (k) => this.look(k) }, mine);
+    this.rose.hang(n, plan, you, { done: calm.matches, ...(mine && !calm.matches && { from: (seat: number) => this.view.portrait(seat) }) });
     this.story.open(ui, panel, tall);
     this.fade = 1;
     this.leaving = 0;
