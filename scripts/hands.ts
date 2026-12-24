@@ -1,20 +1,26 @@
 /**
- * Five kinds of hands, each a first-time visitor on their own page: a mouse, a finger that taps, a finger that drags,
- * the same finger on a phone held sideways, and a keyboard. Each has to pick up food, fail to feed themselves,
- * feed somebody, be fed, beg, and say thanks.
- * Usage: tsx scripts/hands.ts [url] [mouse,tap,drag,side,keys]
+ * Six kinds of hands, each a first-time visitor on their own page:
+ *   mouse  a mouse
+ *   tap    a finger that taps things
+ *   drag   a finger that steers the spoon and watches where it goes
+ *   side   the same finger, on a phone held sideways
+ *   drop   a finger that drags the food itself and lets go on a face, and never looks at the spoon
+ *   keys   a keyboard
+ * Each has to pick up food, fail to feed themselves, feed somebody, be fed, beg, and say thanks.
+ * Usage: tsx scripts/hands.ts [url] [mouse,tap,drag,side,drop,keys]
  */
 import type { CDPSession } from "playwright-core";
 import { launch, type Peek, Robot } from "./robot.ts";
-const url = process.argv[2] ?? "http://localhost:5173/?rehearse=moon,moon", kinds = (process.argv[3] ?? "mouse,tap,drag,side,keys").split(",") as Kind[];
-type Kind = "mouse" | "tap" | "drag" | "side" | "keys";
+const url = process.argv[2] ?? "http://localhost:5173/?rehearse=moon,moon", kinds = (process.argv[3] ?? "mouse,tap,drag,side,drop,keys").split(",") as Kind[];
+type Kind = "mouse" | "tap" | "drag" | "side" | "drop" | "keys";
 type XY = { x: number; y: number };
-type App = { longspoons: { sound: Record<string, (...a: unknown[]) => unknown>; view: { L: { pane: number } } }; done: Record<string, number> };
+type Gift = { t: string; to: number; food: number };
+type App = { longspoons: { sound: Record<string, (...a: unknown[]) => unknown>; supper: { link: { send(m: Gift): void } } }; done: Record<string, number>; gifts: Gift[] };
 const browser = await launch(), wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), off = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 let bad = 0;
 
 await Promise.all(kinds.map(async (kind) => {
-  const drags = kind === "drag" || kind === "side", touch = kind === "tap" || drags, size: [number, number] = kind === "side" ? [780, 360] : touch ? [390, 780] : [1000, 640];
+  const drags = kind === "drag" || kind === "side", touch = kind === "tap" || kind === "drop" || drags, size: [number, number] = kind === "side" ? [780, 360] : touch ? [390, 780] : [1000, 640];
   const r = new Robot({ name: kind, fresh: true, touch, size }), log: string[] = [], t0 = Date.now();
   const say = (ok: boolean, what: string) => { log.push(`${ok ? "ok  " : "FAIL"} ${kind.padEnd(5)} ${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} s  ${what}`); if (!ok) bad++; };
   const until = async (what: string, test: (p: Peek) => boolean, seconds = 9) => {
@@ -31,12 +37,34 @@ await Promise.all(kinds.map(async (kind) => {
     for (const k of held) if (!want.includes(k)) { await r.page.keyboard.up(k); held.delete(k); }
     for (const k of want) if (!held.has(k)) { await r.page.keyboard.down(k); held.add(k); }
   };
+  /** Slide the finger to something that may be moving, in well under half a second, without looking at the spoon. */
+  const slide = async (goal: (p: Peek) => XY) => {
+    const from = { ...finger };
+    for (let i = 1; i <= 14; i++) {
+      const k = (i / 14) ** 2 * (3 - i / 7), g = goal(await r.peek());
+      finger = { x: from.x + (g.x - from.x) * k, y: from.y + (g.y - from.y) * k };
+      await put("touchMove");
+      await wait(18);
+    }
+  };
   /** Bring the spoon to a moving goal and stay there until something happens. With `rest`, a finger stops once it is there itself. */
   const go = async (goal: (p: Peek) => XY, done: (p: Peek) => boolean, seconds = 9, rest = false) => {
     const end = Date.now() + seconds * 1000;
     if (kind === "tap") {
       const g = goal(await r.peek());
       await r.page.touchscreen.tap(g.x, g.y);
+      while (!done(await r.peek()) && Date.now() < end) await wait(80);
+      return;
+    }
+    if (kind === "drop") {
+      const p = await r.peek(), full = p.food !== 255;
+      if (!down) {
+        finger = { ...(full ? p.spoon : goal(p)) };
+        down = true;
+        await put("touchStart");
+      }
+      await slide(goal);
+      if (full) await lift();
       while (!done(await r.peek()) && Date.now() < end) await wait(80);
       return;
     }
@@ -104,12 +132,40 @@ await Promise.all(kinds.map(async (kind) => {
   await until("is fed in return", (p) => p.lesson >= 4, 25);
   await r.shot(`hand-${kind}-2`);
   // Beg, by pressing yourself or the space bar. Say thanks, by pressing whoever fed you or with T.
-  while ((await r.peek()).food !== 255 && touch) {
-    const p = await r.peek(), f = p.faces.filter((x) => x.seat !== p.you && x.seat !== 6 && x.full < 0.9)[0];
-    if (!f) break;
-    await go((q) => q.faces[f.seat], (q) => q.food === 255, 5);
-    await lift();
+  const empty = async () => {
+    for (let i = 0; i < 8 && touch && (await r.peek()).food !== 255; i++) {
+      const p = await r.peek(), f = p.faces.filter((x) => x.seat !== p.you && x.seat !== 6 && x.full < 0.9)[i % 4];
+      if (f) await go((q) => q.faces[f.seat], (q) => q.food === 255, 3);
+      await lift();
+    }
+  };
+  if (kind === "tap" || kind === "drop") {
+    // Food and friend in one go, without waiting to see what the spoon does.
+    await empty();
+    await r.page.evaluate(() => {
+      const w = window as unknown as App, l = w.longspoons.supper.link, f = l.send;
+      w.gifts = [];
+      l.send = (m) => { if (m.t === "feed") w.gifts.push(m); f.call(l, m); };
+    });
+    const p = await r.peek(), friend = p.faces.filter((f) => f.seat !== p.you && f.seat !== 6 && f.who && p.dishes.some((d) => d.food === f.want)).sort((a, b) => a.full - b.full)[0], dish = p.dishes.findIndex((d) => d.food === friend.want), plate = p.dishes[dish];
+    if (kind === "tap") {
+      await r.page.touchscreen.tap(plate.x, plate.y);
+      await wait(200);
+      const f = (await r.peek()).faces[friend.seat];
+      await r.page.touchscreen.tap(f.x, f.y);
+    } else {
+      finger = { x: plate.x, y: plate.y };
+      down = true;
+      await put("touchStart");
+      await slide((q) => q.faces[friend.seat]);
+      await lift();
+    }
+    const gifts = () => r.page.evaluate(() => (window as unknown as App).gifts);
+    for (let i = 0; i < 60 && !(await gifts()).length; i++) await wait(80);
+    const [gift] = await gifts();
+    say(gift?.to === friend.seat && gift.food === plate.food, kind === "tap" ? "can tap the food and then a friend straight away" : "can drag the food itself to a friend");
   }
+  await empty();
   const me = (await r.peek()).faces.find((f) => f.seat === (r as unknown as { you?: number }).you) ?? (await r.peek()).faces[(await r.peek()).you], begs = await did("beg"), hearts = await did("heart");
   if (kind === "keys") await r.page.keyboard.press("Space");
   else if (touch) await r.page.touchscreen.tap(me.x, me.y);
@@ -126,5 +182,5 @@ await Promise.all(kinds.map(async (kind) => {
   console.log(log.join("\n"));
 }));
 await browser.close();
-console.log(bad ? `${bad} problems` : "all good");
+console.log(bad ? `${bad} problems` : "all good", "at", url);
 process.exit(bad ? 1 : 0);

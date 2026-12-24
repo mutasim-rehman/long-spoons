@@ -1,7 +1,7 @@
 /**
  * Runs something against the game, then clears up. Starts the site, and the game server too if asked, waits until
- * they answer, runs each script in turn, and stops everything again.
- * Usage: tsx scripts/stage.ts [--server] "visitors 1000x600 7,22 mouse" "party" ...
+ * they answer, runs each script in turn, or all `--together`, and stops everything again.
+ * Usage: tsx scripts/stage.ts [--server] [--together] "visitors 1000x600 7,22 mouse" "party" ...
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { connect } from "node:net";
@@ -21,7 +21,8 @@ if (args.includes("--server") && !(await answers(8787))) {
 }
 const site = (await answers(5173)) ? null : await createServer({ logLevel: "error", server: { host: "127.0.0.1" } }).then((s) => s.listen());
 let bad = 0;
-for (const job of jobs) if (await run(job.split(" "))) bad++;
+if (args.includes("--together")) bad = (await Promise.all(jobs.map((job) => run(job.split(" "))))).filter(Boolean).length;
+else for (const job of jobs) if (await run(job.split(" "))) bad++;
 await site?.close();
 for (const p of started) {
   // On Windows, stopping the shell would leave the server behind.

@@ -28,7 +28,10 @@ export class Robot {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: this.o.dpr ?? 1, hasTouch: !!this.o.touch, isMobile: !!this.o.touch });
     this.page = await ctx.newPage();
     this.hand = { x: w / 2, y: h * 0.7 };
+    // Rehearsals need no game server. Without one the door asks who is at the table, gets no answer, and that is fine here.
+    const alone = /^http:..(127\.0\.0\.1|localhost)/.test(url);
     this.page.on("console", (m) => {
+      if (alone && /502 \(Bad Gateway\)/.test(m.text())) return;
       if (m.type() === "error" || m.type() === "warning") this.errors.push(m.text().slice(0, 200));
       if (this.o.log && m.type() !== "debug") console.log(`${this.o.name ?? ""} ${m.type()}: ${m.text().slice(0, 300)}`);
     });
