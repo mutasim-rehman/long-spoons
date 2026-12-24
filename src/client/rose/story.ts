@@ -52,23 +52,32 @@ export class Story {
         h("div", { class: "go", ...late(1) }, this.main, h("button", { class: "pane blue small", onclick: o.keep }, svg('<path d="M12 3v11m-4-4 4 4 4-4M5 17v3h14v-3"/>'), h("span", {}, "Keep", h("span", { class: "long" }, " this window")))),
         this.wait));
   }
+  private again = () => {};
   open(parent: HTMLElement, panel: { x: number; y: number; w: number; h: number }, tall: boolean) {
     parent.append(this.el);
     this.fit(panel, tall);
   }
   fit(p: { x: number; y: number; w: number; h: number }, tall: boolean) {
+    this.again = () => this.fit(p, tall);
     Object.assign(this.el.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
     this.el.classList.toggle("tall", tall);
     // Longer than the screen? Then the words scroll and the buttons stay put.
-    this.el.classList.remove("over");
-    this.el.classList.toggle("over", !tall && this.el.scrollHeight > this.el.clientHeight + 1);
+    const { classList: is } = this.el;
+    is.remove("over", "slim");
+    is.toggle("over", !tall && this.el.scrollHeight > this.el.clientHeight + 1);
+    // Still too narrow for two buttons? Then the second one shows only its picture.
+    const edge = this.el.getBoundingClientRect().right;
+    is.toggle("slim", [...this.el.querySelectorAll(".go .pane")].some((b) => b.getBoundingClientRect().right > edge));
     document.body.classList.toggle("tall-window", tall);
   }
   mark(k: number) {
     this.rows.forEach((r, i) => r.classList.toggle("on", i === k));
   }
   seconds(n: number | null) {
+    const was = this.count.textContent;
     this.count.textContent = n === null ? "" : String(n);
+    // A button with a number in it is wider than one without.
+    if (!was !== (n === null)) this.again();
   }
   waiting(text: string) {
     this.main.disabled = true;
