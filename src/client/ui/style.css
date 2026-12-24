@@ -114,10 +114,28 @@ button, a.pane { font: inherit; color: inherit; background: none; border: 0; cur
 #story .key { margin: 8px 0 0 6px; font-size: 14.5px; color: #978f7b; }
 #story .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 18px; }
 #story .go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#story .go .pane { white-space: nowrap; }
 #story .count { font: 600 0.62em/1 var(--text); opacity: 0.72; min-width: 1.3em; text-align: right; }
 #story .count:empty { display: none; }
 #story .wait { min-height: 1.3em; margin-top: 8px; color: #b7ad94; }
 #story .page > :is(h2, .date, .sign, .cast, .key, .go), #story .tale p { animation: rise 0.7s both; }
+/* A short, wide screen. The words may scroll, the buttons may not. */
+@media (max-height: 740px) {
+  #story:not(.tall) .page { padding: 12px 4px 0; }
+  #story:not(.tall) h2 { font-size: clamp(26px, 3vw, 40px); }
+  #story:not(.tall) .date { margin: 4px 0 10px; }
+  #story:not(.tall) .sign { margin: 6px 0 8px; }
+  #story:not(.tall) .key { display: none; }
+  #story:not(.tall) .go { position: sticky; bottom: 0; margin-top: 4px; padding: 14px 4px; flex-wrap: nowrap; }
+  #story:not(.tall) .go .long { display: none; }
+  /* Darkness behind the buttons, with soft edges, so the words fade out under them. */
+  #story:not(.tall) .go::before { content: ""; position: absolute; inset: -10px -20px 0; z-index: -1; background: rgb(14 10 8 / 0.95); mask: linear-gradient(transparent, #000 38%) intersect, linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
+  #story:not(.tall) { box-sizing: content-box; padding: 0 16px; margin-left: -16px; }
+}
+@media (max-height: 740px) and (max-width: 980px) {
+  #story:not(.tall) .go { gap: 8px; }
+  #story:not(.tall) .go .pane { font-size: 19px; padding-inline: 0.8em; }
+}
 #story.tall { display: block; }
 #story.tall .page { padding: 4px 16px 12px; min-height: 100%; display: flex; flex-direction: column; }
 #story.tall h2 { text-align: center; font-size: clamp(25px, 7vw, 40px); }
