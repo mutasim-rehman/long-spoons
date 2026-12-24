@@ -67,4 +67,17 @@ It had worked so well that I asked it again: what would a person do here that my
 These are fixed as well. Two of them only happen on an iPhone, and I have none. I used the usual
 cures and checked that they break nothing, but nobody has confirmed them on a real phone.
 
+## And once more with the phone itself
+
+- **Turn it in the middle of supper.** The table was drawn anew, but the spoon stayed where it had
+  been on the glass. That could be off the screen, food and all. It now keeps its place at the
+  table.
+- **Own a small one.** On four of seven sizes, "Keep this window" was cut off at the edge. I had
+  looked at photos of that page many times, mostly on the same two sizes of phone. The buttons now
+  shrink with the phone.
+
+My first check for the buttons said that all was well, while the photo beside it showed half a
+button. It knew the edge of the screen, but not the edge of the page inside it. So I keep both, the
+numbers and the photos.
+
 **The lesson:** a robot that plays like its maker only proves that its maker can play.

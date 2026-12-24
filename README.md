@@ -155,6 +155,8 @@ npx tsx scripts/stage.ts --server "party" "comings"
 | `hands` | Six kinds of newcomer get through the lesson: with a mouse, with a keyboard, and with a finger that taps, steers the spoon, drags the food itself or holds the phone sideways. |
 | `fingers` | Somebody who only watches their own finger can please all nine visitors. |
 | `door` | Quick taps, names in other alphabets, and sending the link from inside another app. |
+| `turn` | Turning the phone in the middle of supper leaves the food on the spoon, and the spoon at its place. |
+| `edges` | No button and no line of words is cut off, on any page, on seven sizes of phone. |
 | `comings` | Friends' links, dropped lines, tunnels, full tables and people who fall asleep. |
 | `blackout` | The game survives when a phone takes its picture away. |
 | `pace` | How smoothly it runs, on a good graphics card, a weak one or none. |
