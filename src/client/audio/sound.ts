@@ -51,7 +51,8 @@ export class Sound {
       else if (!this.quiet) void this.live?.resume();
     });
   }
-  private get live() { return this.ctx instanceof AudioContext ? this.ctx : null; }
+  /** The real thing, not a recording. A few browsers have no web audio at all, not even the word for it. */
+  private get live() { return typeof AudioContext !== "undefined" && this.ctx instanceof AudioContext ? this.ctx : null; }
 
   /** Browsers keep pages silent until somebody touches them, so this is called on every touch. */
   wake() {
