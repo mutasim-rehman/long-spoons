@@ -54,17 +54,21 @@ export class Sound {
   /** The real thing, not a recording. A few browsers have no web audio at all, not even the word for it. */
   private get live() { return typeof AudioContext !== "undefined" && this.ctx instanceof AudioContext ? this.ctx : null; }
 
-  /** Browsers keep pages silent until somebody touches them, so this is called on every touch. */
-  wake() {
-    if (this.quiet) return;
-    if (!this.ctx) {
-      try {
-        this.ctx = new AudioContext({ latencyHint: "interactive" });
-        this.open(this.ctx);
-      } catch {
-        this.quiet = true;
-      }
-    } else if (this.live && this.live.state !== "running") void this.live.resume();
+  /**
+   * Browsers keep pages silent until somebody touches them, so this is called on every touch.
+   * The first time, the page stands still for up to half a second. `soon`: do only what has to be done during the touch itself,
+   * and come back when nothing on the screen is moving.
+   */
+  wake(soon = false) {
+    // Chrome allows sound at any time after the first touch. Others do not promise that, so there the line to the speaker opens at once.
+    if (this.quiet || (soon && "userAgentData" in navigator)) return;
+    try {
+      this.ctx ??= new AudioContext({ latencyHint: "interactive" });
+      if (!this.band && !soon) this.open(this.ctx);
+    } catch {
+      this.quiet = true;
+    }
+    if (this.live && this.live.state !== "running") void this.live.resume();
   }
   hush(quiet: boolean) {
     this.quiet = quiet;

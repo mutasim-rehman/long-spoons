@@ -245,9 +245,11 @@ class App {
   /* ------------------------------------------------------------------- table */
 
   private async sit(friends: boolean) {
-    const scene = this.scene, started = performance.now(), ask = new URLSearchParams(location.search), rehearse = ask.get("rehearse");
-    this.sound.wake();
+    const scene = this.scene, ask = new URLSearchParams(location.search), rehearse = ask.get("rehearse");
+    this.sound.wake(true);
     this.fade = 0;
+    // First the lights go out. Then the band can start without anybody seeing the page stand still.
+    const dark = wait(260).then(() => { if (scene === this.scene) this.sound.wake(); });
     this.table = "";
     this.host = friends && !rehearse;
     this.seek(true);
@@ -260,7 +262,7 @@ class App {
     } catch {
       link = this.alone();
     }
-    await wait(Math.max(0, 260 - (performance.now() - started)));
+    await dark;
     if (scene !== this.scene) return link.close();
     this.clear();
     this.fade = 0;
@@ -470,8 +472,10 @@ class App {
     // Tap, then press again and drag: an iPhone takes that for a wish to see things larger, and brings up its magnifying glass.
     canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
     addEventListener("keydown", (e) => {
+      // Not while somebody types their name. The page would stand still after the first letter.
+      if (e.target instanceof HTMLInputElement || e.repeat || e.metaKey || e.ctrlKey) return;
       this.sound.wake();
-      if (e.target instanceof HTMLInputElement || e.repeat || e.metaKey || e.ctrlKey || this.story) return;
+      if (this.story) return;
       if (s.playing && (e.code === "Space" || e.code.startsWith("Arrow"))) e.preventDefault();
       s.key(e.code, true);
     });
