@@ -10,7 +10,8 @@ export function planRose(w: number, h: number): { plan: Plan; panel: { x: number
     const r = Math.min(w * 0.472, h * 0.262), y = r + Math.max(10, h * 0.014);
     return { tall: true, plan: { w, h, x: w / 2, y, r }, panel: { x: Math.max(0, (w - 620) / 2), y: y + r + 6, w: Math.min(w, 620), h: h - y - r - 6 } };
   }
-  const r = Math.min(h * 0.462, w * 0.268), wide = Math.min(520, w - r * 2 - 96), gap = Math.min(70, w * 0.045), left = (w - r * 2 - gap - wide) / 2;
+  // The last 58 pixels belong to the round buttons in the corner.
+  const r = Math.min(h * 0.462, w * 0.268), gap = Math.min(70, w * 0.045), room = w - 58, wide = Math.min(520, room - r * 2 - gap - 28), left = (room - r * 2 - gap - wide) / 2;
   return { tall: false, plan: { w, h, x: left + r, y: h / 2, r }, panel: { x: left + r * 2 + gap, y: 0, w: wide, h } };
 }
 
