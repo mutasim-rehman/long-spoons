@@ -379,7 +379,11 @@ class App {
     const w = innerWidth, h = innerHeight;
     // Very large screens get slightly softer glass rather than a slow game.
     const dpr = Math.max(0.3, Math.min(devicePixelRatio, 2, Math.sqrt(3.4e6 / (w * h))) * this.pace.quality);
-    this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, 14 + (parseFloat(getComputedStyle(ui).paddingBottom) || 0));
+    const bottom = 14 + (parseFloat(getComputedStyle(ui).paddingBottom) || 0);
+    const fit = () => this.view.resize(w, h, dpr, w / h < 0.9 ? 78 : 62, bottom);
+    // The first time, nobody is at the table yet.
+    if (this.supper) this.supper.reshape(fit);
+    else fit();
     if (!this.story) return;
     const { plan, panel, tall } = planRose(w, h);
     this.rose.move(plan);

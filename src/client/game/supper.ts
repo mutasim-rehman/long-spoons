@@ -164,6 +164,18 @@ export class Supper {
     this.lateFor.sort((a, b) => a.at - b.at);
   }
 
+  /** The window gets a new shape, for instance because somebody turns their phone. The spoon keeps its place at the table, not on the glass. */
+  reshape(change: () => void) {
+    const { view: v, world: w, spoon } = this, { L } = v;
+    if (!L || w.you < 0) return change();
+    const at = v.untip(w, spoon.x * L.unit, spoon.y * L.unit);
+    change();
+    if (v.L.w === L.w && v.L.h === L.h) return;
+    const p = v.tip(w, at.x, at.y);
+    spoon.place(p.x / v.L.unit, p.y / v.L.unit);
+    Object.assign(this.keyAim, p);
+  }
+
   /** The wind on this screen, in table units. */
   private gale() {
     const w = this.world, on = w.stranger === "wind" && !w.sated;
